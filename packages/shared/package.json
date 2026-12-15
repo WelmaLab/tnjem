@@ -15,6 +15,7 @@
     "./sms": "./src/sms.ts",
     "./payments": "./src/payments.ts",
     "./clictopay": "./src/clictopay.ts",
+    "./card-payment": "./src/card-payment.ts",
     "./clictopay-recette": "./src/clictopay-recette.ts",
     "./live": "./src/live.ts",
     "./legal": "./src/legal.ts",

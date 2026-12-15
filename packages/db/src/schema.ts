@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, uuid, text, integer, numeric, boolean, timestamp, unique, index, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, text, integer, smallint, numeric, boolean, timestamp, unique, index, jsonb } from "drizzle-orm/pg-core";
 
 /* Tnajem DB schema (local Postgres + Drizzle). Plain Postgres — no Supabase auth.users,
    no RLS. Authorization is enforced in the server data layer (lib/data.ts, app/actions.ts).
@@ -33,8 +33,9 @@ import { pgTable, pgEnum, uuid, text, integer, numeric, boolean, timestamp, uniq
 export const userRole = pgEnum("user_role", ["tutor", "student", "guardian"]);
 export const classStatus = pgEnum("class_status", ["scheduled", "live", "done", "cancelled"]);
 export const bookingStatus = pgEnum("booking_status", ["reserved", "paid", "attended", "cancelled"]);
-export const payRail = pgEnum("pay_rail", ["flouci", "konnect", "d17"]);
-export const payStatus = pgEnum("pay_status", ["pending", "paid", "failed", "refunded"]);
+// 0049: + clictopay (the one real rail) and + expired (a seat hold that ended unpaid).
+export const payRail = pgEnum("pay_rail", ["flouci", "konnect", "d17", "clictopay"]);
+export const payStatus = pgEnum("pay_status", ["pending", "paid", "failed", "refunded", "expired"]);
 export const payoutMethod = pgEnum("payout_method", ["flouci_wallet", "bank_rib"]);
 export const tutorStatus = pgEnum("tutor_status", ["draft", "pending", "verified", "rejected"]);
 export const docKind = pgEnum("doc_kind", ["id_front", "id_back", "selfie", "diploma", "certificate", "role_proof", "other"]);
@@ -362,6 +363,10 @@ export const bookings = pgTable("bookings", {
   reminder24hSentAt: timestamp("reminder_24h_sent_at", { withTimezone: true }),
   reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
   reviewPromptSentAt: timestamp("review_prompt_sent_at", { withTimezone: true }),
+  /* ClicToPay (0049): with payments ON, a PRICED seat is held until this moment, then
+     released (system, waived, payment-expired) unless paid. NULL for free or covered
+     seats and for every booking made while payments are off. Partial index in the SQL. */
+  paymentDueAt: timestamp("payment_due_at", { withTimezone: true }),
 }, (t) => ({
   /* Correctness first: one booking per (class, student). reserveSeat() relies on
      this to be idempotent — it catches the insert conflict and returns
@@ -801,9 +806,30 @@ export const payments = pgTable("payments", {
   platformFeeTnd: numeric("platform_fee_tnd", { precision: 7, scale: 2 }).notNull().default("0"),
   rail: payRail("rail"),
   status: payStatus("status").default("pending"),
-  providerRef: text("provider_ref"),
+  providerRef: text("provider_ref"), // ClicToPay: the orderId (UUID) register.do returned
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  /* ClicToPay (0049). One row per order. NO card data: the masked PAN as ClicToPay
+     masks it and the approval code at most — never a full number, CVV or holder name.
+     Unique index on order_number and the partial indexes (one pending order per
+     booking; pending rows for the cron) live in the SQL file. */
+  orderNumber: text("order_number"),
+  amountMillimes: integer("amount_millimes"),
+  currency: smallint("currency").notNull().default(788),
+  formUrl: text("form_url"),
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  providerErrorCode: text("provider_error_code"),
+  orderStatus: smallint("order_status"),
+  actionCode: integer("action_code"),
+  approvalCode: text("approval_code"),
+  maskedPan: text("masked_pan"),
+  refundNeeded: boolean("refund_needed").notNull().default(false),
+  refundDueTnd: numeric("refund_due_tnd", { precision: 7, scale: 2 }),
+}, (t) => ({
+  bookingIdx: index("payments_booking_id_idx").on(t.bookingId),
+}));
 
 export const payouts = pgTable("payouts", {
   id: uuid("id").primaryKey().defaultRandom(),

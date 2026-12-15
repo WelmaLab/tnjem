@@ -166,6 +166,9 @@ export async function call(
 export async function cleanup(): Promise<void> {
   const t = `fx-${RUN}-%`;
   const steps = [
+    // ClicToPay (0049): payments reference bookings/profiles with SET NULL, so they go first.
+    () => sql`delete from payments where payer_id in (select id from profiles where email like ${t})
+                or booking_id in (select b.id from bookings b join classes c on c.id = b.class_id join tutors tu on tu.id = c.tutor_id where tu.slug like ${t})`,
     () => sql`delete from bookings where class_id in (select c.id from classes c join tutors tu on tu.id = c.tutor_id where tu.slug like ${t})`,
     () => sql`delete from bookings where student_id in (select id from profiles where email like ${t})`,
     () => sql`delete from classes where tutor_id in (select id from tutors where slug like ${t})`,
