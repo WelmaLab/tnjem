@@ -121,3 +121,9 @@ ui-december-sprint/
 
 # Security audit working files (report, raw scans, runbooks). Local only, never committed.
 security-audit/
+
+# Local payment-integration files. Never committed.
+clictopay-kit/
+CLICTOPAY_INTEGRATION.md
+CLICTOPAY_INTEGRATION_REPORT.md
+.clictopay-recette/
