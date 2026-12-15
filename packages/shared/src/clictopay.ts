@@ -206,13 +206,13 @@ export class ClicToPayProvider implements PaymentProvider {
     if (input.description) params.description = input.description.slice(0, 512);
     if (input.language) params.language = input.language;
     if (input.pageView) params.pageView = input.pageView;
-    return this.toRegistered(await this.call("register.do", params, meta, { orderNumber: input.orderNumber }));
+    return this.call("register.do", params, meta, { orderNumber: input.orderNumber }, (r) => this.toRegistered(r));
   }
 
   /** CTP-06 only (./clictopay-recette.ts): the params exactly as given, no checks. */
   async registerUnchecked(params: Record<string, string>, meta: CallMeta = {}): Promise<CallResult<Registered>> {
     this.assertEnabled("register a ClicToPay order");
-    return this.toRegistered(await this.call("register.do", params, meta, { orderNumber: params.orderNumber ?? null }));
+    return this.call("register.do", params, meta, { orderNumber: params.orderNumber ?? null }, (r) => this.toRegistered(r));
   }
 
   /** getOrderStatusExtended.do — call it only AFTER the browser came back, never right after register.do. */
@@ -220,13 +220,14 @@ export class ClicToPayProvider implements PaymentProvider {
     this.assertEnabled("read a ClicToPay order");
     // §5: this call takes fr | en only.
     const params: Record<string, string> = { orderId, language: opts.language === "en" ? "en" : "fr" };
-    const res = await this.call("getOrderStatusExtended.do", params, opts, { orderId });
-    if (res.kind !== "ok") return res;
-    const data = normaliseStatus(res.raw);
-    if (data.errorCode !== 0) {
-      return { kind: "provider-error", errorCode: data.errorCode, errorMessage: data.errorMessage, raw: res.raw, durationMs: res.durationMs };
-    }
-    return { kind: "ok", data, raw: res.raw, durationMs: res.durationMs };
+    return this.call("getOrderStatusExtended.do", params, opts, { orderId }, (res): CallResult<OrderStatus> => {
+      if (res.kind !== "ok") return res;
+      const data = normaliseStatus(res.raw);
+      if (data.errorCode !== 0) {
+        return { kind: "provider-error", errorCode: data.errorCode, errorMessage: data.errorMessage, raw: res.raw, durationMs: res.durationMs };
+      }
+      return { kind: "ok", data, raw: res.raw, durationMs: res.durationMs };
+    });
   }
 
   /* ── The PaymentProvider seam ── */
@@ -306,12 +307,16 @@ export class ClicToPayProvider implements PaymentProvider {
     return { kind: "ok", data: { orderId, formUrl }, raw: res.raw, durationMs: res.durationMs };
   }
 
-  private async call(
+  /** One HTTP call. `interpret` turns the transport result into the call's own
+      answer BEFORE anything is logged, so both logs say what the call meant (a
+      refusal is a provider-error, not the transport's « ok »). */
+  private async call<T>(
     endpoint: Endpoint,
     params: Record<string, string>,
     meta: CallMeta,
     ids: { orderNumber?: string | null; orderId?: string | null },
-  ): Promise<CallResult<unknown>> {
+    interpret: (r: CallResult<unknown>) => CallResult<T>,
+  ): Promise<CallResult<T>> {
     const url = CLICTOPAY_BASE_URLS[this.env] + endpoint;
     const body = new URLSearchParams({ userName: this.cfg.userName, password: this.cfg.password, ...params });
     const started = Date.now();
@@ -342,8 +347,9 @@ export class ClicToPayProvider implements PaymentProvider {
     } finally {
       clearTimeout(timer);
     }
-    this.record(endpoint, params, meta, ids, result);
-    return result;
+    const answer = interpret(result);
+    this.record(endpoint, params, meta, ids, answer);
+    return answer;
   }
 
   /** The API log line (no password, no cardholder) and, in TEST, the recette line. */

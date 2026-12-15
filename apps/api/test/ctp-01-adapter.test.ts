@@ -320,6 +320,26 @@ describe("ClicToPay · logs", () => {
     assert.ok(!lines[0].includes(PASS));
   });
 
+  test("a provider refusal is logged as one, in both logs (not as the transport's « ok »)", async () => {
+    const f = fakeFetch(() => json({ errorCode: 5, errorMessage: "Access denied" }));
+    await provider({ fetchImpl: f.impl }).register(REGISTER, { ctpCase: "probe" });
+    const api = JSON.parse(logLines[0]);
+    assert.equal(api.outcome, "provider-error");
+    assert.equal(api.level, "warn");
+    assert.equal(api.errorCode, 5);
+    assert.equal(JSON.parse(recetteLines()[0]).outcome, "provider-error");
+
+    logLines = [];
+    const g = fakeFetch(() => json({ ...PAID, errorCode: "6" }));
+    await provider({ fetchImpl: g.impl }).orderStatus("x");
+    assert.equal(JSON.parse(logLines[0]).outcome, "provider-error");
+
+    logLines = [];
+    const h = fakeFetch(() => json({ errorCode: "0" }));
+    await provider({ fetchImpl: h.impl }).register(REGISTER);
+    assert.equal(JSON.parse(logLines[0]).outcome, "invalid-response");
+  });
+
   test("PRODUCTION never writes the recette log", async () => {
     const f = fakeFetch(() => json(PAID));
     await provider({ env: "production", fetchImpl: f.impl }).orderStatus("oid-1");
