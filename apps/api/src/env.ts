@@ -180,6 +180,17 @@ export function bootSecretProblems(env: NodeJS.ProcessEnv = process.env): Secret
   if (val("TWILIO_ACCOUNT_SID") && !val("TWILIO_AUTH_TOKEN")) {
     problems.push({ name: "TWILIO_AUTH_TOKEN", missing: false, message: "TWILIO_AUTH_TOKEN is empty while TWILIO_ACCOUNT_SID is set" });
   }
+  /* ClicToPay: third-party credentials, so no length rule. Both are required once
+     the rail can actually be used (payments on, ClicToPay selected), and neither
+     may be set without the other. Production as it is today (payments off, no
+     CLICTOPAY_*) boots exactly as before. */
+  const ctpUser = val("CLICTOPAY_USERNAME");
+  const ctpPass = val("CLICTOPAY_PASSWORD");
+  const ctpInUse = env.PAYMENTS_ENABLED === "1" && val("PAYMENTS_PROVIDER") === "clictopay";
+  if (ctpInUse || ctpUser || ctpPass) {
+    if (!ctpUser) problems.push({ name: "CLICTOPAY_USERNAME", missing: true, message: "CLICTOPAY_USERNAME is missing" });
+    if (!ctpPass) problems.push({ name: "CLICTOPAY_PASSWORD", missing: true, message: "CLICTOPAY_PASSWORD is missing" });
+  }
   return problems;
 }
 

@@ -99,6 +99,9 @@ export default defineConfig({
         MAIL_FROM_ADDRESS: "",
         TWILIO_ACCOUNT_SID: "",
         TWILIO_AUTH_TOKEN: "",
+        /* Payments OFF for the suite, whatever the developer's .env says (the ClicToPay
+           sandbox sets PAYMENTS_ENABLED=1 there). Blank here beats .env, as with MAIL_*. */
+        PAYMENTS_ENABLED: "",
         /* phase-a lane L2 (A24). The pilot is adults only by default, but the
            guardian-consent machinery must keep being PROVEN (§2: consent is checked
            on the server for every minor's booking), and the guardian, consent and
@@ -118,6 +121,7 @@ export default defineConfig({
         /* next build/start must run as production. e2e/support/env loads .env into this
            process, and CI's .env says NODE_ENV=development, which breaks prerendering. */
         NODE_ENV: "production",
+        PAYMENTS_ENABLED: "", // as on the API: the suite runs with payments OFF
         /* ABSOLUTE, always. Next's standalone server.js chdir()s to its own
            directory, so a relative STORAGE_DIR resolves to
            .next/standalone/.e2e-storage for the server while the seeder writes to
@@ -165,6 +169,7 @@ export default defineConfig({
         /* next build/start must run as production. e2e/support/env loads .env into this
            process, and CI's .env says NODE_ENV=development, which breaks prerendering. */
         NODE_ENV: "production",
+        PAYMENTS_ENABLED: "", // as on the API: the suite runs with payments OFF
         STORAGE_DIR: resolve(process.env.E2E_STORAGE_DIR ?? ".e2e-storage"),
         ADMIN_EMAILS: "e2e-admin@tnajem.invalid",
         API_URL: "http://127.0.0.1:4000",

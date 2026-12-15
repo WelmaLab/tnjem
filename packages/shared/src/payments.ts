@@ -33,6 +33,10 @@
    the switch that gates it are read from the same module on the server. While
    paymentsEnabled() is false it is only ever shown beside a "Bientôt" label. */
 export { PAYMENT_STORY, paymentStoryText, type PaymentAudience } from "./payment-story";
+/* ClicToPay: the first real rail (TEST sandbox only; payments stay OFF in
+   production). Used by paymentProvider() at call time only, so the import cycle
+   with ./clictopay.ts is harmless. */
+import { clicToPayFromEnv } from "./clictopay";
 
 export type Millimes = number; // integer minor units (1 TND = 1000 millimes)
 
@@ -43,8 +47,35 @@ export type ChargeInput = {
   bookingId?: string;
   packId?: string;
   returnUrl?: string;
+  /* ClicToPay (rail-specific, optional for the other rails): our order reference,
+     the exact amount in millimes, the refused-payment URL and the page options. */
+  orderNumber?: string;
+  amountMillimes?: Millimes;
+  failUrl?: string;
+  language?: "fr" | "ar" | "en";
+  pageView?: "DESKTOP" | "MOBILE";
 };
 export type Charge = { id: string; providerRef: string; payUrl: string; status: ChargeStatus };
+
+/** What a rail says about one charge, in full: what the paid rule needs (P2), the
+    rail's own status AND its amount, currency and order reference, so the caller
+    compares them to its own row. `status` is "pending" whenever the rail gave no
+    clean answer: an error or a timeout is never "paid". */
+export type ChargeDetails = {
+  outcome: "ok" | "provider-error" | "unreachable";
+  status: ChargeStatus;
+  orderStatus: number | null;
+  actionCode: number | null;
+  amountMillimes: Millimes | null;
+  currency: number | null;
+  orderNumber: string | null;
+  errorCode: number | null;
+  errorMessage: string | null;
+  approvalCode: string | null;
+  /** Masked by the provider. Never a full card number. */
+  maskedPan: string | null;
+  raw: unknown;
+};
 export type ChargeStatus = "pending" | "paid" | "failed" | "refunded";
 
 export type PayoutInput = {
@@ -57,9 +88,11 @@ export type Payout = { id: string; providerRef: string; status: ChargeStatus };
 
 /** Provider-agnostic rail. Adapters below implement it; the app never imports an adapter directly. */
 export interface PaymentProvider {
-  readonly name: "konnect" | "flouci";
+  readonly name: "konnect" | "flouci" | "clictopay";
   createCharge(input: ChargeInput): Promise<Charge>;
   getChargeStatus(providerRef: string): Promise<ChargeStatus>;
+  /** Optional: the full answer. ClicToPay implements it; the Konnect/Flouci stubs do not. */
+  getChargeDetails?(providerRef: string): Promise<ChargeDetails>;
   createPayout(input: PayoutInput): Promise<Payout>;
 }
 
@@ -123,10 +156,14 @@ class FlouciProvider implements PaymentProvider {
   }
 }
 
-/** Selected rail (PAYMENTS_PROVIDER=konnect|flouci). Returns an adapter whose every
-    method throws while payments are off — so a stray call fails loudly, not silently. */
+/** Selected rail (PAYMENTS_PROVIDER=konnect|flouci|clictopay). Returns an adapter whose every
+    method throws while payments are off — so a stray call fails loudly, not silently.
+    ClicToPay (./clictopay.ts) is the one real adapter. It reads CLICTOPAY_* and throws
+    on a missing or unknown setting, naming the variable, never its value. */
 export function paymentProvider(): PaymentProvider {
-  return process.env.PAYMENTS_PROVIDER === "flouci" ? new FlouciProvider() : new KonnectProvider();
+  const rail = process.env.PAYMENTS_PROVIDER;
+  if (rail === "clictopay") return clicToPayFromEnv();
+  return rail === "flouci" ? new FlouciProvider() : new KonnectProvider();
 }
 
 /** Tutor's withdrawable balance. Payments are off → there is nothing to withdraw.
