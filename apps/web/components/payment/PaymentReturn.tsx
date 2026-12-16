@@ -1,0 +1,235 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "@/components/Link";
+import { useLocale } from "@/components/LocaleProvider";
+import { Spinner } from "@/components/ui";
+import { Calendar } from "@/components/icons";
+import { UserText } from "@/components/UserText";
+import { bilingual } from "@/lib/i18n";
+import { formatNumericDate, tunisClock } from "@tnajem/shared";
+import { checkCardPayment, type CheckCardPaymentResult } from "@/app/actions-payments";
+
+/* The page the bank sends the browser back to. It shows what the API says about
+   THIS student's order — never what the URL says. Pending is re-asked every few
+   seconds for a minute (the bank can take a moment after 3-D Secure), then the page
+   says it keeps checking: the reconciliation job finishes it even if this tab is
+   closed. `issue` (the failUrl) changes only the waiting sentence. No provider is
+   named here (payment-story.test). */
+
+const POLL_MS = 3_000;
+const POLL_FOR_MS = 60_000;
+
+const copy = bilingual({
+  fr: {
+    checking: "On vérifie ton paiement auprès de la banque…",
+    checkingIssue: "Le paiement ne semble pas être passé. On vérifie auprès de la banque…",
+    paidTitle: "Paiement reçu, ta place est confirmée",
+    paidBody: "Tu vas recevoir la confirmation par SMS et par e-mail. Le lien de la séance est dans « Mes cours ».",
+    paidWhen: "Rendez-vous",
+    paidWith: "avec",
+    paidCta: "Voir mes cours",
+    refundTitle: "Paiement reçu, mais la place n'est plus disponible",
+    refundBody: "Ton paiement est arrivé après la fin du délai de réservation et la place a été prise entre-temps. Tu seras remboursé(e) en totalité ; on te prévient dès que c'est fait.",
+    pendingTitle: "Paiement en cours de vérification",
+    pendingBody: "La banque n'a pas encore confirmé. Cette page se met à jour toute seule.",
+    slowTitle: "On vérifie encore",
+    slowBody: "La confirmation prend plus de temps que prévu. Tu peux fermer cette page : si le paiement passe, ta place est confirmée et tu reçois un SMS et un e-mail.",
+    failedTitle: "Le paiement n'est pas passé",
+    failedBody: "Aucun montant n'a été débité. Ta place reste réservée quelques minutes : tu peux réessayer.",
+    retry: "Réessayer le paiement",
+    expiredTitle: "Le délai de paiement est dépassé",
+    expiredBody: "La place a été libérée. Si elle est encore disponible, tu peux la réserver de nouveau.",
+    rebook: "Revoir la séance",
+    unknownTitle: "Aucun paiement trouvé",
+    unknownBody: "Ce lien ne correspond à aucun paiement de ton compte. Si tu viens de payer, connecte-toi avec le compte qui a réservé.",
+    myClasses: "Mes cours",
+    explore: "Voir les séances",
+    errorBody: "La vérification n'a pas marché. Réessaie dans un instant.",
+    again: "Vérifier de nouveau",
+  },
+  ar: {
+    checking: "قاعدين نثبّتو في الخلاص متاعك مع البنك…",
+    checkingIssue: "الخلاص يظهر ما تعداش. قاعدين نثبّتو مع البنك…",
+    paidTitle: "الخلاص وصل، بلاصتك مأكّدة",
+    paidBody: "باش يوصلك التأكيد بـ SMS و بالإيميل. رابط الحصة في « حصصي ».",
+    paidWhen: "الموعد",
+    paidWith: "مع",
+    paidCta: "شوف حصصي",
+    refundTitle: "الخلاص وصل، أما البلاصة ما عادش فارغة",
+    refundBody: "الخلاص متاعك وصل بعد ما وفى وقت الحجز والبلاصة تاخذت في الأثناء. المبلغ باش يترجعلك الكل، ونعلموك كيف يتعمل.",
+    pendingTitle: "قاعدين نثبّتو في الخلاص",
+    pendingBody: "البنك مازال ما أكّدش. الصفحة هاذي تتبدّل وحدها.",
+    slowTitle: "مازلنا نثبّتو",
+    slowBody: "التأكيد طوّل أكثر من العادة. تنجّم تسكّر الصفحة : كان الخلاص يتعدّى، بلاصتك تتأكّد ويوصلك SMS وإيميل.",
+    failedTitle: "الخلاص ما تعداش",
+    failedBody: "حتى مبلغ ما تنحّى. بلاصتك تبقى محجوزة شويّة دقايق : تنجّم تعاود.",
+    retry: "عاود الخلاص",
+    expiredTitle: "وقت الخلاص وفى",
+    expiredBody: "البلاصة تحرّرت. كان مازالت فارغة، تنجّم تحجزها من جديد.",
+    rebook: "شوف الحصة",
+    unknownTitle: "ما لقينا حتى خلاص",
+    unknownBody: "الرابط هذا ما يتّبع حتى خلاص في الحساب متاعك. كان توّا خلّصت، أدخل بالحساب اللي حجز.",
+    myClasses: "حصصي",
+    explore: "شوف الحصص",
+    errorBody: "التثبّت ما مشاش. عاود بعد شويّة.",
+    again: "ثبّت من جديد",
+  },
+});
+
+type View =
+  | { kind: "checking" }
+  | { kind: "error" }
+  | { kind: "slow"; classId?: string }
+  | (Extract<CheckCardPaymentResult, { ok: true }> & { kind: "answer" });
+
+export function PaymentReturn({ reference, issue }: { reference: string; issue: boolean }) {
+  const { locale } = useLocale();
+  const c = copy[locale];
+  const [view, setView] = useState<View>({ kind: "checking" });
+  const startedAt = useRef(Date.now());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const ask = useCallback(async () => {
+    if (!reference) {
+      setView({ kind: "answer", ok: true, status: "unknown" });
+      return;
+    }
+    let r: CheckCardPaymentResult;
+    try {
+      r = await checkCardPayment({ ref: reference, issue });
+    } catch {
+      setView({ kind: "error" });
+      return;
+    }
+    if (!r.ok) {
+      // Rate-limited or refused: keep waiting calmly, like a pending answer.
+      r = { ok: true, status: "pending" };
+    }
+    if (r.status === "pending") {
+      if (Date.now() - startedAt.current >= POLL_FOR_MS) {
+        setView({ kind: "slow", classId: r.classId });
+        return;
+      }
+      setView({ kind: "answer", ...r });
+      timer.current = setTimeout(ask, POLL_MS);
+      return;
+    }
+    setView({ kind: "answer", ...r });
+  }, [reference, issue]);
+
+  useEffect(() => {
+    void ask();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [ask]);
+
+  const again = () => {
+    startedAt.current = Date.now();
+    setView({ kind: "checking" });
+    void ask();
+  };
+
+  return (
+    <div className="pr-wrap" data-e2e="payment-return">
+      <style dangerouslySetInnerHTML={{ __html: STYLES }} />
+      <div role="status" aria-live="polite">
+        {view.kind === "checking" && (
+          <div className="pr-state">
+            <Spinner />
+            <p>{issue ? c.checkingIssue : c.checking}</p>
+          </div>
+        )}
+
+        {view.kind === "error" && (
+          <div className="pr-state">
+            <p>{c.errorBody}</p>
+            <button type="button" className="btn btn-primary" onClick={again}>{c.again}</button>
+          </div>
+        )}
+
+        {view.kind === "slow" && (
+          <div className="pr-state" data-e2e="payment-return-slow">
+            <h1>{c.slowTitle}</h1>
+            <p>{c.slowBody}</p>
+            <button type="button" className="btn btn-primary" onClick={again}>{c.again}</button>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "pending" && (
+          <div className="pr-state" data-e2e="payment-return-pending">
+            <Spinner />
+            <h1>{c.pendingTitle}</h1>
+            <p>{issue ? c.checkingIssue : c.pendingBody}</p>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "paid" && !view.refundNeeded && (
+          <div className="pr-state pr-ok" data-e2e="payment-return-paid">
+            <h1>{c.paidTitle}</h1>
+            {view.booking && (
+              <div className="pr-when">
+                <Calendar />
+                <span>
+                  <b><UserText>{view.booking.title}</UserText></b>
+                  {" — "}
+                  <time dateTime={view.booking.at}>{formatNumericDate(view.booking.at)} {tunisClock(view.booking.at)}</time>
+                  {view.booking.tutorName ? <> {c.paidWith} <UserText>{view.booking.tutorName}</UserText></> : null}
+                </span>
+              </div>
+            )}
+            <p>{c.paidBody}</p>
+            <Link href="/student" className="btn btn-primary">{c.paidCta}</Link>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "paid" && view.refundNeeded && (
+          <div className="pr-state" data-e2e="payment-return-refund">
+            <h1>{c.refundTitle}</h1>
+            <p>{c.refundBody}</p>
+            <Link href="/student" className="btn btn-primary">{c.myClasses}</Link>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "failed" && (
+          <div className="pr-state" data-e2e="payment-return-failed">
+            <h1>{c.failedTitle}</h1>
+            <p>{c.failedBody}</p>
+            <Link href={view.classId ? `/checkout?class=${encodeURIComponent(view.classId)}` : "/student"} className="btn btn-primary">
+              {c.retry}
+            </Link>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "expired" && (
+          <div className="pr-state" data-e2e="payment-return-expired">
+            <h1>{c.expiredTitle}</h1>
+            <p>{c.expiredBody}</p>
+            <Link href={view.classId ? `/class/${encodeURIComponent(view.classId)}` : "/explore"} className="btn btn-primary">
+              {c.rebook}
+            </Link>
+          </div>
+        )}
+
+        {view.kind === "answer" && view.status === "unknown" && (
+          <div className="pr-state" data-e2e="payment-return-unknown">
+            <h1>{c.unknownTitle}</h1>
+            <p>{c.unknownBody}</p>
+            <Link href="/student" className="btn btn-primary">{c.myClasses}</Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const STYLES = `
+  .pr-wrap{padding:28px 0 40px}
+  .pr-state{text-align:center;max-width:480px;margin-inline:auto;display:grid;gap:12px;justify-items:center}
+  .pr-state h1{font-size:22px;line-height:1.3;font-weight:800;color:var(--ink);margin:4px 0 0}
+  .pr-state p{font-size:14px;color:var(--muted);line-height:1.6;margin:0}
+  .pr-state .btn{min-width:220px;margin-top:6px}
+  .pr-when{display:flex;gap:9px;align-items:flex-start;background:var(--blue50);border-radius:13px;
+    padding:12px 14px;font-size:13.5px;color:var(--ink2);line-height:1.5;text-align:start}
+  .pr-when .ic, .pr-when svg{width:17px;height:17px;color:var(--blue);flex:none;margin-top:2px}
+`;

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { and, eq, sql as raw, bookings, classes, payments } from "@tnajem/db";
-import { vUuid, commissionOn } from "@tnajem/shared";
+import { and, eq, sql as raw, bookings, classes, payments, tutors } from "@tnajem/db";
+import { vUuid, commissionOn, publicTutorName } from "@tnajem/shared";
 import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MS, newOrderNumber, tndToMillimes } from "@tnajem/shared/card-payment";
 import { db } from "../db";
 import { getSession } from "../lib/session";
@@ -10,6 +10,7 @@ import { isUniqueViolation } from "../lib/db-errors";
 import {
   cardPaymentsOn, cardProvider, payLocale, returnBaseUrl, returnUrls, orderDescription, pageViewFor, START_FAILED_MESSAGE,
 } from "../lib/card-payments";
+import { checkAndSettle, paymentByOrderNumber, type SettleStatus } from "../lib/payment-settle";
 
 /* CARD PAYMENT OF A BOOKING (ClicToPay, brief §4). Server actions call these; a
    browser never does, and never sees a credential (P5).
@@ -21,6 +22,14 @@ import {
      same page back (4.1.8); the partial unique index of 0049 makes two concurrent
      clicks register at most one order.
 
+   POST /payments/clictopay/check {ref}
+     The return page's question: is MY order paid? Our row by our reference; the
+     bank asked with the orderId WE stored; the answer settled by
+     lib/payment-settle.ts (P2, P3). A reference that is not the caller's — or no
+     session at all — is « unknown »: nothing is read, nothing changes (CTP-05).
+     `issue` (the failUrl's &issue=1) is accepted and changes nothing here: it only
+     changes the page's wording while it waits.
+
    Everything here answers 404 while card payments are off (P10). */
 
 /** The constraint 0049 names: at most one pending order per booking. */
@@ -30,13 +39,23 @@ const ONE_PENDING_KEY = "payments_one_pending_per_booking";
 export const START_PER_USER_PER_MIN = 10;
 export const START_PER_BOOKING_PER_MIN = 5;
 
-const startBody = z.object({ bookingId: z.string(), locale: z.string().max(5).optional() });
+const startBody = z.object({ bookingId: z.string(), locale: z.string().max(5).optional(), mobile: z.boolean().optional() });
+const checkBody = z.object({ ref: z.string().max(64), issue: z.boolean().optional() });
+/** Our order numbers (newOrderNumber), and the recette's fixed ones: short, plain. */
+const REF_RE = /^[A-Z0-9][A-Z0-9-]{0,31}$/i;
+/** The return page polls every few seconds for a minute: well under this. */
+export const CHECK_PER_USER_PER_MIN = 40;
+
+type CheckAnswer =
+  | { ok: true; status: SettleStatus | "unknown"; classId?: string; refundNeeded?: true; booking?: { classId: string; title: string; at: string; tutorName: string | null } }
+  | { ok: false; error: string; retryAfter?: number };
 
 type StartAnswer =
   | { ok: true; formUrl: string }
   | { ok: false; error: string; message?: string; retryAfter?: number };
 
 export async function paymentRoutes(app: FastifyInstance): Promise<void> {
+  await checkRoute(app);
   app.post(CARD_PAYMENT_PATHS.start, async (req, reply): Promise<StartAnswer | void> => {
     if (!cardPaymentsOn()) return reply.code(404).send({ ok: false, error: "not-found" });
     const parsed = startBody.safeParse(req.body);
@@ -145,7 +164,8 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
         failUrl,
         description: orderDescription(bk.classTitle, bk.scheduledAt),
         language: locale,
-        pageView: pageViewFor(req.headers["user-agent"]),
+        // The web's server action knows the browser; a direct caller is judged by its own User-Agent.
+        pageView: parsed.data.mobile === undefined ? pageViewFor(req.headers["user-agent"]) : parsed.data.mobile ? "MOBILE" : "DESKTOP",
       });
     } catch (e) {
       // A bad CLICTOPAY_* config (named, never valued) or payments switched off mid-flight.
@@ -175,6 +195,52 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
       ok: false,
       error: result.kind === "unreachable" ? "provider-unreachable" : "provider-refused",
       message: START_FAILED_MESSAGE,
+    };
+  });
+}
+
+async function checkRoute(app: FastifyInstance): Promise<void> {
+  app.post(CARD_PAYMENT_PATHS.check, async (req, reply): Promise<CheckAnswer | void> => {
+    if (!cardPaymentsOn()) return reply.code(404).send({ ok: false, error: "not-found" });
+    const parsed = checkBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ ok: false, error: "bad-request" });
+    const unknown: CheckAnswer = { ok: true, status: "unknown" };
+
+    const session = await getSession(req);
+    if (!session) return unknown;
+    const uid = session.profile.id;
+    const rl = await checkRateLimit(`ctp:check:${uid}`, CHECK_PER_USER_PER_MIN, 60_000);
+    if (!rl.ok) return { ok: false, error: "too-many-requests", retryAfter: rl.retryAfter };
+
+    const ref = parsed.data.ref.trim();
+    if (!REF_RE.test(ref)) return unknown;
+    const row = await paymentByOrderNumber(ref);
+    // Not ours, or not there: the same answer, and the bank is not asked (CTP-05).
+    if (!row || row.payerId !== uid) return unknown;
+
+    const settled = row.status === "paid"
+      ? { status: "paid" as const, refundNeeded: row.refundNeeded }
+      : await checkAndSettle(row);
+
+    // The class, so « Réessayer » can go back to its checkout (the caller's own booking only).
+    const [own] = row.bookingId
+      ? await db.select({ classId: bookings.classId }).from(bookings).where(eq(bookings.id, row.bookingId)).limit(1)
+      : [];
+    const classId = own ? { classId: own.classId } : {};
+    if (settled.status !== "paid") return { ok: true, status: settled.status, ...classId };
+    if (settled.refundNeeded || !row.bookingId) return { ok: true, status: "paid", refundNeeded: true, ...classId };
+    const [b] = await db
+      .select({ classId: classes.id, title: classes.title, at: classes.scheduledAt, tutorName: tutors.fullName })
+      .from(bookings)
+      .innerJoin(classes, eq(bookings.classId, classes.id))
+      .innerJoin(tutors, eq(classes.tutorId, tutors.id))
+      .where(eq(bookings.id, row.bookingId))
+      .limit(1);
+    return {
+      ok: true,
+      status: "paid",
+      ...classId,
+      ...(b ? { booking: { classId: b.classId, title: b.title, at: new Date(b.at).toISOString(), tutorName: publicTutorName(b.tutorName) ?? null } } : {}),
     };
   });
 }

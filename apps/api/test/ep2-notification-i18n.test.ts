@@ -52,6 +52,8 @@ const SAMPLE: { [K in NotificationKey]: NotificationParams[K] } = {
   subscriptionExpiredStudent: { who: "Mohamed B.", offerTitle: "Suivi Bac" },
   subscriptionExpiredTutor: { who: "Amine", offerTitle: "Suivi Bac" },
   materialAdded: { classTitle: "Intégrales", materialTitle: "Corrigé — série 3", tutorName: "Mohamed B." }, // student-space-v1 · E
+  paymentLateRefund: { classTitle: "Intégrales", amountTnd: "40.00" }, // ClicToPay
+  paymentRefundNeeded: { classTitle: "Intégrales", amountTnd: "40.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // ClicToPay
 };
 const KEYS = Object.keys(SAMPLE) as NotificationKey[];
 const ARABIC = /[؀-ۿ]/;

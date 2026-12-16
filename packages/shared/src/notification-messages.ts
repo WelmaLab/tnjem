@@ -55,6 +55,10 @@ export type NotificationParams = {
   subscriptionExpiredTutor: Who & { offerTitle: string };
   // student-space-v1 · E: a prof added a material to a class the student booked.
   materialAdded: { classTitle: string; materialTitle: string; tutorName?: string | null; video?: boolean };
+  /* ClicToPay: a card payment that arrived after the seat's hold ended, when the
+     seat could not be given back — refunded by hand from the payment portal. */
+  paymentLateRefund: { classTitle: string; amountTnd: string };
+  paymentRefundNeeded: { classTitle: string; amountTnd: string; orderNumber: string };
 };
 
 export type NotificationKey = keyof NotificationParams;
@@ -88,6 +92,8 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   subscriptionExpiredStudent: "subscription_expired",
   subscriptionExpiredTutor: "subscription_expired",
   materialAdded: "material_added", // student-space-v1 · E
+  paymentLateRefund: "booking_cancelled", // ClicToPay
+  paymentRefundNeeded: "booking_cancelled", // ClicToPay (admins)
 };
 
 export type NotificationText = { title: string; body: string; sms?: string };
@@ -274,6 +280,18 @@ export const NOTIFICATION_MESSAGES = {
       title: p.video ? "Nouvelle vidéo pour ta séance" : "Nouvelle fiche pour ta séance",
       body: (p.tutorName ? f.v(p.tutorName) : "Ton prof") + " a ajouté « " + f.v(p.materialTitle) + " » à la séance « " + f.v(p.classTitle) + " ». Elle est dans Mes fiches.",
     }),
+    // ClicToPay
+    paymentLateRefund: (p, f) => ({
+      title: "Paiement reçu, place indisponible",
+      body: "Ton paiement pour « " + f.v(p.classTitle) + " » est arrivé après la fin du délai de réservation, et la place n'était plus libre. Les "
+        + f.v(p.amountTnd) + " TND te seront remboursés en totalité.",
+      sms: "Tnajem : ton paiement pour « " + f.v(p.classTitle) + " » est arrivé trop tard, la place n'était plus libre. Il te sera remboursé en totalité.",
+    }),
+    paymentRefundNeeded: (p, f) => ({
+      title: "Remboursement à faire",
+      body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : payée, mais la place n'a pas pu être attribuée. Rembourse "
+        + f.v(p.amountTnd) + " TND depuis le portail de paiement.",
+    }),
   },
   ar: {
     bookingConfirmed: (p, f) => ({
@@ -395,6 +413,18 @@ export const NOTIFICATION_MESSAGES = {
     materialAdded: (p, f) => ({
       title: p.video ? "فيديو جديد لحصّتك" : "ملف جديد لحصّتك",
       body: (p.tutorName ? f.v(p.tutorName) : "أستاذك") + " زاد « " + f.v(p.materialTitle) + " » للحصة « " + f.v(p.classTitle) + " ». تلقاه في ملفّاتي.",
+    }),
+    // ClicToPay
+    paymentLateRefund: (p, f) => ({
+      title: "الخلاص وصل، أما البلاصة ما عادش فارغة",
+      body: "الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل بعد ما وفى وقت الحجز، والبلاصة ما عادش فارغة. المبلغ ("
+        + f.v(p.amountTnd) + " د.ت) باش يترجعلك الكل.",
+      sms: "Tnajem : الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل متأخّر والبلاصة ما عادش فارغة. المبلغ باش يترجعلك الكل.",
+    }),
+    paymentRefundNeeded: (p, f) => ({
+      title: "ترجيع فلوس لازم يتعمل",
+      body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : تخلّصت أما البلاصة ما تعطاتش. رجّع "
+        + f.v(p.amountTnd) + " د.ت من بوّابة الخلاص.",
     }),
   },
 } satisfies Record<Locale, Catalog>;
