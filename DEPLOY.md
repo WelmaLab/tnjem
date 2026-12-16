@@ -817,6 +817,29 @@ Under docker compose the `reminders` service runs it every 10 minutes for you.
 Every 10 minutes is the coarsest interval that keeps the "1 h before" email within
 about an hour of the start; running it more often is harmless.
 
+### 7.2 Card payments — `/cron/payments`, every 2 minutes
+
+Only does something once card payments are switched on (`PAYMENTS_ENABLED=1` and a
+card provider configured). Until then it answers `200 {"skipped":"payments-off"}`,
+so the line can be added before the switch is flipped. When it is on, each run:
+- releases priced seats whose payment hold ended unpaid, after one last status check
+  of their order. The release is a system, waived cancellation with reason
+  `payment-expired`.
+- checks orders still pending after 2 minutes. This catches a student who paid and
+  closed the tab before the return page loaded.
+- looks again at orders that expired in the last 2 hours, in case a payment came in
+  late.
+
+Same contract as `/cron/reminders`: `GET|POST`, `CRON_SECRET` bearer, **503 if
+`CRON_SECRET` is unset**, and counts only in the body (`checked`, `paid`, `failed`,
+`expired`, `released`, `waiting`). Every write is conditional, so overlapping runs
+are harmless.
+
+```
+*/2 * * * * curl -fsS -X POST http://127.0.0.1:4000/cron/payments \
+  -H "Authorization: Bearer $CRON_SECRET" >> /var/log/tnajem-payments.log 2>&1
+```
+
 ---
 
 ## 8. Backups and restore — **a backup nobody has restored is not a backup** ⚠️

@@ -175,6 +175,7 @@ export async function buildServer(opts: { logStream?: { write(line: string): voi
   await app.register((await import("./routes/centre-leads")).centreLeadRoutes); // december-sprint · B (D13): centre leads
   await app.register((await import("./routes/bookings-export")).bookingsExportRoutes); // december-sprint · F (D19): centre export
   await app.register((await import("./routes/payments")).paymentRoutes); // ClicToPay: card payment of a booking (off unless PAYMENTS_ENABLED=1 + PAYMENTS_PROVIDER=clictopay)
+  await app.register((await import("./routes/cron-payments")).cronPaymentRoutes); // ClicToPay: reconciliation job (CRON_SECRET; no-op while payments are off)
 
   app.get("/health", async (req) => {
     let dbOk = false;

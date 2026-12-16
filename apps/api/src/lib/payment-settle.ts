@@ -38,7 +38,8 @@ export type SettleRow = {
 };
 
 export type SettleStatus = "paid" | "pending" | "failed" | "expired";
-export type Settled = { status: SettleStatus; confirmed: boolean; refundNeeded: boolean };
+/** `answered`: the bank gave a usable answer (false when unreachable, garbled, or not asked). */
+export type Settled = { status: SettleStatus; confirmed: boolean; refundNeeded: boolean; answered?: boolean };
 
 /** Our status as the page reads it, without asking the bank. */
 export function statusOfRow(status: string | null): SettleStatus {
@@ -77,6 +78,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
   }
 
   if (res.kind !== "ok") {
+    const answered = res.kind === "provider-error";
     await db
       .update(payments)
       .set({
@@ -85,7 +87,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
         ...(res.kind === "provider-error" ? { providerErrorCode: String(res.errorCode) } : {}),
       })
       .where(eq(payments.id, row.id));
-    return none;
+    return { ...none, answered };
   }
 
   const d = res.data;
@@ -112,7 +114,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
       orderNumberOk: d.orderNumber === row.orderNumber,
     });
     await db.update(payments).set(seen).where(eq(payments.id, row.id));
-    return none;
+    return { ...none, answered: true };
   }
 
   if (d.orderStatus === 3 || d.orderStatus === 6) {
@@ -137,7 +139,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
   // 0 registered · 5 3DS in progress · 1 pre-authorised (two-phase: never used) · absent.
   if (d.orderStatus === 1) logEvent("warn", "card_payment_preauthorised", { orderNumber: row.orderNumber });
   await db.update(payments).set(seen).where(eq(payments.id, row.id));
-  return none;
+  return { ...none, answered: true };
 }
 
 type Seen = {

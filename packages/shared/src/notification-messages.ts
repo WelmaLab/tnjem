@@ -58,6 +58,8 @@ export type NotificationParams = {
   /* ClicToPay: a card payment that arrived after the seat's hold ended, when the
      seat could not be given back — refunded by hand from the payment portal. */
   paymentLateRefund: { classTitle: string; amountTnd: string };
+  /* ClicToPay: a priced seat held for payment, unpaid at the end of the hold, went back. */
+  seatPaymentExpired: { classTitle: string; at: string; classId?: string };
   paymentRefundNeeded: { classTitle: string; amountTnd: string; orderNumber: string };
 };
 
@@ -93,6 +95,7 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   subscriptionExpiredTutor: "subscription_expired",
   materialAdded: "material_added", // student-space-v1 · E
   paymentLateRefund: "booking_cancelled", // ClicToPay
+  seatPaymentExpired: "booking_cancelled", // ClicToPay
   paymentRefundNeeded: "booking_cancelled", // ClicToPay (admins)
 };
 
@@ -287,6 +290,10 @@ export const NOTIFICATION_MESSAGES = {
         + f.v(p.amountTnd) + " TND te seront remboursés en totalité.",
       sms: "Tnajem : ton paiement pour « " + f.v(p.classTitle) + " » est arrivé trop tard, la place n'était plus libre. Il te sera remboursé en totalité.",
     }),
+    seatPaymentExpired: (p, f) => ({
+      title: "Place libérée",
+      body: "Ta place pour « " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") n'a pas été payée à temps : elle a été libérée. Rien n'a été débité. Tu peux la réserver de nouveau s'il en reste.",
+    }),
     paymentRefundNeeded: (p, f) => ({
       title: "Remboursement à faire",
       body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : payée, mais la place n'a pas pu être attribuée. Rembourse "
@@ -420,6 +427,10 @@ export const NOTIFICATION_MESSAGES = {
       body: "الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل بعد ما وفى وقت الحجز، والبلاصة ما عادش فارغة. المبلغ ("
         + f.v(p.amountTnd) + " د.ت) باش يترجعلك الكل.",
       sms: "Tnajem : الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل متأخّر والبلاصة ما عادش فارغة. المبلغ باش يترجعلك الكل.",
+    }),
+    seatPaymentExpired: (p, f) => ({
+      title: "البلاصة تحرّرت",
+      body: "بلاصتك في « " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") ما تخلّصتش في الوقت : تحرّرت. حتى مبلغ ما تنحّى. تنجّم تحجزها من جديد كان مازالت فارغة.",
     }),
     paymentRefundNeeded: (p, f) => ({
       title: "ترجيع فلوس لازم يتعمل",

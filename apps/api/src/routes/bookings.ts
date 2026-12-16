@@ -34,6 +34,7 @@ import { claimPromotionUse, quoteItem, releasePromotionUse } from "../lib/promot
 import { dispatchMail, mailBookingCancelled } from "../lib/booking-mail"; // espace prof v2 · pro (P7)
 import { confirmBookingSideEffects, tutorNotifyCollapse } from "../lib/booking-confirm"; // ClicToPay step 3
 import { cardPaymentsOn } from "../lib/card-payments"; // ClicToPay step 3
+import { flagRefundForCancelledBooking } from "../lib/payment-refund"; // ClicToPay step 5
 import { PAYMENT_HOLD_MS } from "@tnajem/shared/card-payment"; // ClicToPay step 3
 
 /* bookings — reserveSeat, cancelBooking, getStudentDashboard.
@@ -456,7 +457,9 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       scheduledAt: cls.scheduledAt,
       // espace prof v2 · growth (P5): the price THIS seat was booked at (after its
       // promotion); a seat covered by a monthly subscription is worth 0 on its own.
-      amountTnd: bk.isFree || bk.subscriptionId ? 0 : Number(bk.priceTnd ?? cls.priceTnd ?? 0),
+      /* ClicToPay step 5: a seat held for a card payment and not paid yet is worth 0 —
+         nothing was taken, so a late cancel retains nothing and the ledger says so. */
+      amountTnd: bk.isFree || bk.subscriptionId || (bk.status === "reserved" && bk.paymentDueAt) ? 0 : Number(bk.priceTnd ?? cls.priceTnd ?? 0),
       now,
       waived: movedAfterBooking,
       /* live-fixes-3 · C: the 15-minute grace runs from bookings.created_at — written
@@ -546,6 +549,8 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       await rotateRoomToken(tx, cls.id);
       // espace prof v2 · growth (P5): the promotion use this seat took goes back.
       if (bk.promotionId) await releasePromotionUse(tx, bk.promotionId);
+      // ClicToPay step 5 (4.6): a PAID seat — what the rule releases is owed back, by hand.
+      await flagRefundForCancelledBooking(tx, bookingId.value, outcome.releasedTnd);
       return true;
     });
 

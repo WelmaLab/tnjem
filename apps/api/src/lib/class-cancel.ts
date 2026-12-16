@@ -1,4 +1,5 @@
 import { and, eq, sql as raw, bookings, cancellations, classes, notify } from "@tnajem/db";
+import { flagRefundForCancelledBooking } from "./payment-refund"; // ClicToPay
 import { cancellationOutcome } from "@tnajem/shared";
 import { paymentsEnabled } from "@tnajem/shared/payments";
 import { db } from "../db";
@@ -91,6 +92,8 @@ export async function cancelClassForEveryone(
           reason: opts.reason,
         })
         .onConflictDoNothing();
+      // ClicToPay (4.6): the student did not choose this — a paid seat is owed back in full.
+      await flagRefundForCancelledBooking(tx, b.id, null);
     }
 
     await recomputeTutorStats(c.tutorId, tx);

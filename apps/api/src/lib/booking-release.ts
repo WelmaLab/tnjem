@@ -5,6 +5,7 @@ import { db } from "../db";
 import { rotateRoomToken } from "./room-rotation";
 import { recomputeTutorStats } from "./stats";
 import { releasePromotionUse } from "./promotions"; // espace prof v2 · growth (P5)
+import { flagRefundForCancelledBooking } from "./payment-refund"; // ClicToPay
 
 /* RELEASING SOMEONE'S UPCOMING SEATS WHEN THEY DID NOT CHOOSE TO CANCEL.
 
@@ -56,7 +57,11 @@ export async function upcomingBookingsOf(studentId: string): Promise<ReleasableB
 
 export async function releaseBookings(
   rows: ReleasableBooking[],
-  opts: { actorProfileId: string; reason: string },
+  /* ClicToPay: actorProfileId is null for the payment-expiry job (no person did it),
+     and `unpaidHoldOnly` releases a seat ONLY while it is still a held, unpaid,
+     overdue seat — so a payment settled a moment earlier wins — and records it as
+     worth 0: nothing was paid, nothing is owed or released. */
+  opts: { actorProfileId: string | null; reason: string; unpaidHoldOnly?: boolean },
 ): Promise<{ released: number; releasedRows: ReleasableBooking[] }> {
   const now = Date.now();
   const touchedTutors = new Set<string>();
@@ -65,8 +70,12 @@ export async function releaseBookings(
     const released = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(bookings)
-        .set({ status: "cancelled" })
-        .where(and(eq(bookings.id, b.id), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`))
+        .set({ status: "cancelled", ...(opts.unpaidHoldOnly ? { paymentDueAt: null } : {}) })
+        .where(
+          opts.unpaidHoldOnly
+            ? and(eq(bookings.id, b.id), eq(bookings.status, "reserved"), raw`${bookings.paymentDueAt} <= now()`)
+            : and(eq(bookings.id, b.id), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`),
+        )
         .returning({ id: bookings.id });
       if (!row) return false;
       await tx
@@ -76,7 +85,7 @@ export async function releaseBookings(
       await rotateRoomToken(tx, b.classId);
       const outcome = cancellationOutcome({
         scheduledAt: b.scheduledAt,
-        amountTnd: b.isFree || b.subscriptionId ? 0 : Number(b.bookedPriceTnd ?? b.priceTnd ?? 0), // espace prof v2 · growth (P5)
+        amountTnd: b.isFree || b.subscriptionId || opts.unpaidHoldOnly ? 0 : Number(b.bookedPriceTnd ?? b.priceTnd ?? 0), // espace prof v2 · growth (P5); ClicToPay: an unpaid hold is worth 0
         now,
         waived: true,
       });
@@ -98,6 +107,8 @@ export async function releaseBookings(
           reason: opts.reason,
         })
         .onConflictDoNothing();
+      // ClicToPay (4.6): a PAID seat released by an admin or a guardian — the whole amount is owed back.
+      if (!opts.unpaidHoldOnly) await flagRefundForCancelledBooking(tx, b.id, null);
       return true;
     });
     if (released) {
