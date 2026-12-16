@@ -31,7 +31,10 @@ import { isUniqueViolation } from "../lib/db-errors";
 import { freeFirstStillAvailable } from "../lib/free-first-entitlement"; // phase-a/integrate (A6)
 import { coveringSubscription } from "../lib/subscription-seat"; // espace prof v2 · growth (P5, C7)
 import { claimPromotionUse, quoteItem, releasePromotionUse } from "../lib/promotions"; // espace prof v2 · growth (P5)
-import { dispatchMail, mailBookingCancelled, mailBookingConfirmedFor } from "../lib/booking-mail"; // espace prof v2 · pro (P7)
+import { dispatchMail, mailBookingCancelled } from "../lib/booking-mail"; // espace prof v2 · pro (P7)
+import { confirmBookingSideEffects, tutorNotifyCollapse } from "../lib/booking-confirm"; // ClicToPay step 3
+import { cardPaymentsOn } from "../lib/card-payments"; // ClicToPay step 3
+import { PAYMENT_HOLD_MS } from "@tnajem/shared/card-payment"; // ClicToPay step 3
 
 /* bookings — reserveSeat, cancelBooking, getStudentDashboard.
 
@@ -121,10 +124,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const changesKey = (uid: string) => `bookchg:day:${uid}`;
 /** Spends one booking change. Never refuses anything itself: the cap is checked (peeked) at booking time. */
 const spendChange = (uid: string) => checkRateLimit(changesKey(uid), BOOKING_CHANGES_PER_DAY, DAY_MS);
-/* VULN-002: the tutor's notification about one (student, class) pair is updated in
-   place rather than duplicated while events keep coming less than an hour apart. */
-const TUTOR_NOTIFY_COLLAPSE_MS = 60 * 60_000;
-const tutorNotifyCollapse = (classId: string, studentId: string) => ({ key: `booking:${classId}:${studentId}`, withinMs: TUTOR_NOTIFY_COLLAPSE_MS });
+/* VULN-002: tutorNotifyCollapse moved to lib/booking-confirm.ts with the confirmation itself (ClicToPay step 3). */
 
 export async function bookingRoutes(app: FastifyInstance): Promise<void> {
   /* ── POST /bookings ──────────────────────────────────────────────────────── */
@@ -240,6 +240,12 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
     let outcome: SeatOutcome;
     // espace prof v2 · growth (P5): what this seat costs, decided inside the transaction.
     const priced = { priceTnd: Number(cls.priceTnd ?? 0), covered: false, promotionPercent: null as number | null, promoNotice: null as string | null };
+    /* ClicToPay step 3 (decision 15 Dec, Q2 revised): with card payments on, a PRICED
+       seat is held until payment_due_at (PAYMENT_HOLD_MINUTES from now) and confirmed
+       only once paid; the reconciliation job gives it back if it is not. Also filled
+       on « already », so a student back at the checkout can pay the seat they hold. */
+    const cardOn = cardPaymentsOn();
+    const held = { bookingId: null as string | null, paymentDue: false };
     try {
       outcome = await db.transaction(async (tx): Promise<SeatOutcome> => {
         // phase-a lane L3 (A6): FIRST statement — it may take the (student, tutor) lock.
@@ -254,7 +260,14 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
           .from(bookings)
           .where(and(eq(bookings.classId, classId.value), eq(bookings.studentId, uid)))
           .limit(1);
-        if (existing && existing.status !== "cancelled") return "already";
+        if (existing && existing.status !== "cancelled") {
+          // ClicToPay step 3: a seat held for payment, still unpaid, can be paid from here.
+          if (cardOn && existing.status === "reserved" && existing.paymentDueAt) {
+            held.bookingId = existing.id;
+            held.paymentDue = true;
+          }
+          return "already";
+        }
 
         const claimed = await tx
           .update(classes)
@@ -289,6 +302,9 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
           }
         }
         const growth = { subscriptionId: covering?.id ?? null, priceTnd: priced.priceTnd.toFixed(2), promotionId };
+        // ClicToPay step 3: the seat's payment deadline, or none (free, covered, payments off).
+        held.paymentDue = cardOn && !isFree && !covering && priced.priceTnd > 0;
+        const paymentDueAt = held.paymentDue ? raw`now() + ${PAYMENT_HOLD_MS} * interval '1 millisecond'` : null;
 
         if (existing) {
           /* phase-a lane L3 (A8): a re-booking is a NEW reservation on the old row.
@@ -303,10 +319,12 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
               isFree, // phase-a lane L3 (A6): the CURRENT rule, once per student per tutor
               createdAt: raw`now()`,
               ...growth, // espace prof v2 · growth (P5): this booking's own price, promotion and cover
+              paymentDueAt, // ClicToPay step 3
             })
             .where(eq(bookings.id, existing.id));
+          held.bookingId = existing.id;
         } else {
-          await tx.insert(bookings).values({
+          const [inserted] = await tx.insert(bookings).values({
             classId: classId.value,
             studentId: uid,
             /* THE ENFORCEMENT POINT for the opt-in free first session.
@@ -320,7 +338,9 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
             isFree,
             status: "reserved",
             ...growth, // espace prof v2 · growth (P5)
-          });
+            paymentDueAt, // ClicToPay step 3
+          }).returning({ id: bookings.id });
+          held.bookingId = inserted.id;
         }
 
         /* students_count used to be a blind +1 per booking, so ONE student booking
@@ -340,35 +360,22 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       throw e;
     }
 
-    if (outcome === "already") return { ok: true, already: true };
+    if (outcome === "already") {
+      return held.paymentDue ? { ok: true, already: true, paymentDue: true, bookingId: held.bookingId } : { ok: true, already: true };
+    }
     if (outcome === "full") return { ok: false, error: "full" };
     await spendChange(uid); // VULN-002: a real booking counts toward the day's changes
 
-    /* Notifications AFTER the commit. notify() never throws, and it does SMS I/O:
-       running it inside the transaction would hold the seat lock open across a
-       network round-trip, pinning one of the pool's connections. */
-    const at = new Date(cls.scheduledAt).toISOString(); // rendered in Tunis time, in the reader's language
-    await notify(db, uid, {
-      key: "bookingConfirmed",
-      params: { classTitle: cls.title, at, who: publicTutorName(tut?.fullName) }, // phase-a lane L2 (A23): "Mohamed B."
-      href: `/class/${cls.id}`,
-      // Names the tutor: rewritten if that account is ever erased.
-      aboutProfileId: tut?.profileId ?? null,
-      sms: true,
-    });
-    if (tut?.profileId) {
-      await notify(db, tut.profileId, {
-        /* First name only, like every other place a counterparty is named (Step 8),
-           and aboutProfileId so an erasure can rewrite it. */
-        key: "bookingNew",
-        params: { classTitle: cls.title, at, who: publicDisplayName(session.profile.fullName) },
-        href: "/dashboard",
-        aboutProfileId: uid,
-        collapse: tutorNotifyCollapse(cls.id, uid), // VULN-002: one row per (student, class), not one per event
+    /* Notifications AFTER the commit (lib/booking-confirm.ts). ClicToPay step 3: a seat
+       held for payment is confirmed by the payment settlement instead, once PAID —
+       no « réservation confirmée » for a seat that may yet go back (Q2). */
+    if (!held.paymentDue) {
+      await confirmBookingSideEffects({
+        cls,
+        tutor: tut,
+        student: { id: uid, fullName: session.profile.fullName },
       });
     }
-    // espace prof v2 · pro (P7): the confirmation emails (+ .ics) to both sides — after the commit, not awaited.
-    dispatchMail("booking-confirmed", () => mailBookingConfirmedFor(cls.id, uid));
 
     /* seats_left just moved and the storefront caches it for 60s — a class the
        cache still shows as "3 places" is how a student reaches the checkout of a
@@ -383,6 +390,8 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       covered: priced.covered,
       promotionPercent: priced.promotionPercent,
       ...(priced.promoNotice ? { promoNotice: priced.promoNotice } : {}),
+      // ClicToPay step 3: only with card payments on, for a priced seat — the checkout pays it next.
+      ...(held.paymentDue ? { paymentDue: true, bookingId: held.bookingId } : {}),
     };
   });
 

@@ -1,0 +1,201 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { and, eq, sql as raw, bookings, classes, payments } from "@tnajem/db";
+import { vUuid, commissionOn } from "@tnajem/shared";
+import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MS, newOrderNumber, tndToMillimes } from "@tnajem/shared/card-payment";
+import { db } from "../db";
+import { getSession } from "../lib/session";
+import { checkRateLimit } from "../lib/rate-limit";
+import { isUniqueViolation } from "../lib/db-errors";
+import {
+  cardPaymentsOn, cardProvider, payLocale, returnBaseUrl, returnUrls, orderDescription, pageViewFor, START_FAILED_MESSAGE,
+} from "../lib/card-payments";
+
+/* CARD PAYMENT OF A BOOKING (ClicToPay, brief §4). Server actions call these; a
+   browser never does, and never sees a credential (P5).
+
+   POST /payments/clictopay/start {bookingId, locale}
+     The caller's own held seat → one order at the bank → its payment page.
+     The amount is OUR booking's price (after its promotion), from OUR database,
+     never from the request (4.1.2). While the hold runs, a second « Payer » gets the
+     same page back (4.1.8); the partial unique index of 0049 makes two concurrent
+     clicks register at most one order.
+
+   Everything here answers 404 while card payments are off (P10). */
+
+/** The constraint 0049 names: at most one pending order per booking. */
+const ONE_PENDING_KEY = "payments_one_pending_per_booking";
+
+/** Per student, and per booking: generous for a person, a wall for a loop. */
+export const START_PER_USER_PER_MIN = 10;
+export const START_PER_BOOKING_PER_MIN = 5;
+
+const startBody = z.object({ bookingId: z.string(), locale: z.string().max(5).optional() });
+
+type StartAnswer =
+  | { ok: true; formUrl: string }
+  | { ok: false; error: string; message?: string; retryAfter?: number };
+
+export async function paymentRoutes(app: FastifyInstance): Promise<void> {
+  app.post(CARD_PAYMENT_PATHS.start, async (req, reply): Promise<StartAnswer | void> => {
+    if (!cardPaymentsOn()) return reply.code(404).send({ ok: false, error: "not-found" });
+    const parsed = startBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ ok: false, error: "bad-request" });
+
+    const session = await getSession(req);
+    if (!session) return { ok: false, error: "not-authenticated" };
+    const uid = session.profile.id;
+
+    const id = vUuid(parsed.data.bookingId, { field: "booking" });
+    if (!id.ok) return { ok: false, error: "not-found" };
+    const bookingId = id.value;
+    const locale = payLocale(parsed.data.locale);
+
+    const perUser = await checkRateLimit(`ctp:start:${uid}`, START_PER_USER_PER_MIN, 60_000);
+    if (!perUser.ok) return { ok: false, error: "too-many-requests", retryAfter: perUser.retryAfter };
+    const perBooking = await checkRateLimit(`ctp:start:b:${bookingId}`, START_PER_BOOKING_PER_MIN, 60_000);
+    if (!perBooking.ok) return { ok: false, error: "too-many-requests", retryAfter: perBooking.retryAfter };
+
+    const [bk] = await db
+      .select({
+        id: bookings.id,
+        studentId: bookings.studentId,
+        status: bookings.status,
+        isFree: bookings.isFree,
+        subscriptionId: bookings.subscriptionId,
+        bookedPriceTnd: bookings.priceTnd,
+        paymentDueAt: bookings.paymentDueAt,
+        classTitle: classes.title,
+        scheduledAt: classes.scheduledAt,
+        classStatus: classes.status,
+        classPriceTnd: classes.priceTnd,
+      })
+      .from(bookings)
+      .innerJoin(classes, eq(bookings.classId, classes.id))
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+    // Someone else's booking is indistinguishable from none (no IDOR, no oracle).
+    if (!bk || bk.studentId !== uid) return { ok: false, error: "not-found" };
+    if (bk.status === "paid" || bk.status === "attended") return { ok: false, error: "already-paid" };
+
+    /* Still payable: the seat is held, the class has not started and still runs, and
+       the seat costs something on its own (a free first session or a subscriber's
+       seat is never charged). */
+    const now = Date.now();
+    if (bk.status === "cancelled") return { ok: false, error: "not-payable" };
+    if (bk.classStatus === "cancelled" || bk.classStatus === "done") return { ok: false, error: "not-payable" };
+    if (new Date(bk.scheduledAt).getTime() <= now) return { ok: false, error: "not-payable" };
+    if (bk.isFree || bk.subscriptionId) return { ok: false, error: "not-payable" };
+    let amountMillimes: number;
+    try {
+      amountMillimes = tndToMillimes(bk.bookedPriceTnd ?? bk.classPriceTnd ?? "0");
+    } catch {
+      req.log.error({ bookingId }, "card payment: the booking's price is not a TND amount");
+      return { ok: false, error: "not-payable" };
+    }
+    if (amountMillimes <= 0) return { ok: false, error: "not-payable" };
+    // The hold ran out: the reconciliation job gives the seat back (4.2).
+    if (bk.paymentDueAt && new Date(bk.paymentDueAt).getTime() <= now) return { ok: false, error: "expired" };
+
+    const base = returnBaseUrl();
+    if (!base) {
+      req.log.error("CLICTOPAY_RETURN_BASE_URL is not set or not an http(s) URL — card payment refused");
+      return { ok: false, error: "not-configured", message: START_FAILED_MESSAGE };
+    }
+
+    // 4.1.8: a pending order whose hold still runs is reused, never registered twice.
+    const reuse = await pendingOrderOf(bookingId);
+    if (reuse) return reuse;
+
+    /* 4.1.3: the row FIRST, so the unique index decides a race before anyone calls
+       the bank. Amount in millimes (exact) and in TND (the existing column). */
+    const amountTnd = (amountMillimes / 1000).toFixed(2);
+    const orderNumber = newOrderNumber();
+    const holdExpiresAt = new Date(now + PAYMENT_HOLD_MS);
+    let paymentId: string;
+    try {
+      const [row] = await db
+        .insert(payments)
+        .values({
+          bookingId,
+          payerId: uid,
+          amountTnd,
+          amountMillimes,
+          platformFeeTnd: commissionOn(amountMillimes / 1000).toFixed(2),
+          rail: "clictopay",
+          status: "pending",
+          orderNumber,
+          holdExpiresAt,
+        })
+        .returning({ id: payments.id });
+      paymentId = row.id;
+    } catch (e) {
+      if (!isUniqueViolation(e, ONE_PENDING_KEY)) throw e;
+      // The other click won: its page if it is ready, otherwise « one moment ».
+      return (await pendingOrderOf(bookingId)) ?? { ok: false, error: "busy" };
+    }
+
+    const { returnUrl, failUrl } = returnUrls(base, locale, orderNumber);
+    let result: Awaited<ReturnType<ReturnType<typeof cardProvider>["register"]>>;
+    try {
+      result = await cardProvider().register({
+        orderNumber,
+        amountMillimes,
+        returnUrl,
+        failUrl,
+        description: orderDescription(bk.classTitle, bk.scheduledAt),
+        language: locale,
+        pageView: pageViewFor(req.headers["user-agent"]),
+      });
+    } catch (e) {
+      // A bad CLICTOPAY_* config (named, never valued) or payments switched off mid-flight.
+      req.log.error({ orderNumber, err: (e as Error).name }, "card payment: the adapter refused to start");
+      await failOrder(paymentId, "config");
+      return { ok: false, error: "not-configured", message: START_FAILED_MESSAGE };
+    }
+
+    if (result.kind === "ok") {
+      await db
+        .update(payments)
+        .set({ providerRef: result.data.orderId, formUrl: result.data.formUrl, updatedAt: new Date() })
+        .where(eq(payments.id, paymentId));
+      // The seat's deadline follows this order's hold (a booking never outlives its payment window).
+      await db
+        .update(bookings)
+        .set({ paymentDueAt: holdExpiresAt })
+        .where(and(eq(bookings.id, bookingId), eq(bookings.status, "reserved")));
+      return { ok: true, formUrl: result.data.formUrl };
+    }
+
+    // 4.1.6: failed with the code; the raw answer is in the adapter's log (and the recette log in TEST).
+    const code = result.kind === "provider-error" ? String(result.errorCode) : result.kind === "unreachable" ? `unreachable:${result.reason}` : "invalid-response";
+    req.log.warn({ orderNumber, outcome: result.kind, code }, "card payment: register.do did not open an order");
+    await failOrder(paymentId, code);
+    return {
+      ok: false,
+      error: result.kind === "unreachable" ? "provider-unreachable" : "provider-refused",
+      message: START_FAILED_MESSAGE,
+    };
+  });
+}
+
+/** The booking's pending order, as an answer: its page while the hold runs, « busy » while it is being opened. */
+async function pendingOrderOf(bookingId: string): Promise<StartAnswer | null> {
+  const [p] = await db
+    .select({ formUrl: payments.formUrl, holdExpiresAt: payments.holdExpiresAt })
+    .from(payments)
+    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "pending")))
+    .limit(1);
+  if (!p) return null;
+  if (p.formUrl && p.holdExpiresAt && new Date(p.holdExpiresAt).getTime() > Date.now()) return { ok: true, formUrl: p.formUrl };
+  /* Being registered right now, or its hold has ended and the reconciliation job
+     has not closed it yet: never a second order beside it. */
+  return { ok: false, error: "busy" };
+}
+
+async function failOrder(paymentId: string, code: string): Promise<void> {
+  await db
+    .update(payments)
+    .set({ status: "failed", providerErrorCode: code, updatedAt: raw`now()` })
+    .where(and(eq(payments.id, paymentId), eq(payments.status, "pending")));
+}
