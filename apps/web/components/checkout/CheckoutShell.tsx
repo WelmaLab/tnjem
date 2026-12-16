@@ -9,7 +9,7 @@ import CheckoutInner from "@/components/checkout/CheckoutInner";
    CheckoutInner, which needs useSearchParams and therefore a Suspense boundary.
    (live-fixes-3 · A4: this was app/[locale]/checkout/page.tsx; the page is now a
    server component, so it can send the class's own tutor to /live/<id> first.) */
-export function CheckoutShell() {
+export function CheckoutShell({ cardPayments = false }: { cardPayments?: boolean } = {}) {
   const { t } = useLocale();
   return (
     <SiteShell>
@@ -31,7 +31,7 @@ export function CheckoutShell() {
               </div>
             }
           >
-            <CheckoutInner />
+            <CheckoutInner cardPayments={cardPayments} />
           </Suspense>
         </div>
       </section>

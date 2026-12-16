@@ -3,6 +3,7 @@ import { isUuid } from "@tnajem/shared";
 import { getClass } from "@/app/actions";
 import { localeOf, localePath } from "@/lib/page-guard";
 import { CheckoutShell } from "@/components/checkout/CheckoutShell";
+import { paymentsEnabled } from "@tnajem/shared/payments";
 
 /* /checkout?class=<id> — live-fixes-3 · A4: a SERVER page, so the tutor who owns the
    class never reaches a « Confirmer ma place » the API would refuse (`own-class`):
@@ -23,5 +24,7 @@ export default async function CheckoutPage(props: {
     const cls = await getClass(classId).catch(() => null);
     if (cls?.viewer_is_owner) redirect(localePath(localeOf(raw), `/live/${classId}`));
   }
-  return <CheckoutShell />;
+  /* ClicToPay step 6: the card checkout exists only when the server says payments are
+     on (request-time, ./layout.tsx). Off, the page is exactly what it was. */
+  return <CheckoutShell cardPayments={paymentsEnabled()} />;
 }

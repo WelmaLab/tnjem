@@ -17,6 +17,10 @@ import { PaymentStory } from "@/components/PaymentStory"; // phase-a lane L3 (A2
 import { LateCancelNote } from "@/components/checkout/LateCancelNote"; // live-fixes-3 · C
 import { publicTutorName } from "@tnajem/shared"; // live-fixes-3 · E
 import { useRef } from "react"; // live-fixes-3 · G
+// ClicToPay step 6: the card checkout, only when the server page says payments are on.
+import { startCardPayment } from "@/app/actions-payments";
+import { CGV_ACCEPTANCE } from "@tnajem/shared";
+import { PAYMENT_HOLD_MINUTES } from "@tnajem/shared/card-payment";
 
 
 /* Payments are OFF for the pilot (lib/payments.ts). This screen is a free
@@ -102,6 +106,22 @@ const copy = bilingual({
     covered: (used: number, n: number) => `Comprise dans ton abonnement mensuel (${used} / ${n} séances utilisées ce mois).`,
     okCovered: "Elle est comprise dans ton abonnement.",
     okPromoGone: "Le code promo ne s'appliquait plus : la place est réservée au prix normal.",
+    // ClicToPay step 6 — only with payments on (the `cardPayments` prop).
+    cardPayTitle: "À payer maintenant",
+    cardAmount: (p: number) => `${p} TND`,
+    cardNote: "Paiement par carte bancaire, sur la page sécurisée de la banque. Tnajem ne voit jamais le numéro de ta carte.",
+    nothingToPay: "Rien à payer pour cette place.",
+    cardNext1: (m: number) => `Ta place est bloquée ${m} minutes, le temps de payer.`,
+    cardNext2: "Tu paies sur la page sécurisée de la banque.",
+    cardNext3: "Paiement reçu : ta place est confirmée par SMS et e-mail, et le lien de la séance apparaît dans « Mes cours ».",
+    cardCancelRule:
+      "Annulation gratuite jusqu'à 48h avant le cours, depuis « Mes cours », et toujours dans les 15 min qui suivent ta réservation (sauf à moins de 15 min du début) : tu es remboursé(e) en totalité. "
+      + "Plus tard, tu peux encore annuler — 40 % de la place est alors retenu pour le prof et le reste t'est remboursé.",
+    cgvRead: "Lire les conditions",
+    payCta: "Payer par carte",
+    paying: "On ouvre la page de paiement…",
+    errPayStart: "Le paiement n'a pas pu démarrer. Ta place reste réservée quelques minutes : réessaie dans un instant.",
+    errPayExpired: "Le délai pour payer cette place est dépassé : elle va être libérée. Réessaie dans quelques minutes s'il reste des places.",
   },
   ar: {
     title: "أكّد حجزي",
@@ -166,6 +186,22 @@ const copy = bilingual({
     covered: (used: number, n: number) => `محسوبة في الاشتراك الشهري متاعك (${used} / ${n} حصص استعملتهم هالشهر).`,
     okCovered: "محسوبة في الاشتراك متاعك.",
     okPromoGone: "الكود ما عادش يتطبّق : البلاصة تحجزت بالسوم العادي.",
+    // ClicToPay step 6
+    cardPayTitle: "اللي تخلّصو توّا",
+    cardAmount: (p: number) => `${p} د.ت`,
+    cardNote: "الخلاص بالكارطة البنكية، في الصفحة المؤمّنة متاع البنك. Tnajem عمرو ما يشوف نومرو الكارطة متاعك.",
+    nothingToPay: "ما فما شي باش تخلّصو على البلاصة هاذي.",
+    cardNext1: (m: number) => `بلاصتك تتحجزلك ${m} دقيقة، الوقت باش تخلّص.`,
+    cardNext2: "تخلّص في الصفحة المؤمّنة متاع البنك.",
+    cardNext3: "كيف يوصل الخلاص : بلاصتك تتأكّد بـ SMS وإيميل، ورابط الحصة يبان في « حصصي ».",
+    cardCancelRule:
+      "الإلغاء مجاني حتى 48 ساعة قبل الحصة، من « حصصي »، وديما في الـ15 دقيقة اللي بعد الحجز (إلّا كان الحصة تبدا في أقل من 15 دقيقة) : المبلغ يترجعلك الكل. "
+      + "من بعد تنجّم برك تلغي — وقتها \u206640 %\u2069 من البلاصة يتخلّى للأستاذ والباقي يترجعلك.",
+    cgvRead: "اقرا الشروط",
+    payCta: "خلّص بالكارطة",
+    paying: "قاعدين نحلّو صفحة الخلاص…",
+    errPayStart: "الخلاص ما بداش. بلاصتك تبقى محجوزة شويّة دقايق : عاود بعد لحظة.",
+    errPayExpired: "وقت الخلاص على البلاصة هاذي وفى : باش تتحرّر. عاود بعد شويّة دقايق كان مازالت بلايص.",
   },
 });
 
@@ -277,7 +313,7 @@ function SuccessOverlay({
 }
 
 /* ---------- main ---------- */
-export default function CheckoutInner() {
+export default function CheckoutInner({ cardPayments = false }: { cardPayments?: boolean } = {}) {
   const { t, locale } = useLocale();
   const c = copy[locale];
   const searchParams = useSearchParams();
@@ -313,8 +349,36 @@ export default function CheckoutInner() {
     }).catch(() => {});
     getMySubscription(tutorSlug).then((r) => setSub(r.ok ? (r.subscription ?? null) : null)).catch(() => {});
   }, [tutorSlug, searchParams, classId]);
-  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "own" | "toomany" | "cooldown" | "daily" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
+  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "own" | "toomany" | "cooldown" | "daily" | "paystart" | "payexpired" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
   const [errWaitMin, setErrWaitMin] = useState(1); // VULN-002: the cooldown left, in whole minutes
+
+  // ClicToPay step 6: the CGV box, required before any card payment.
+  const [cgv, setCgv] = useState(false);
+
+  /* ClicToPay step 6: the held seat → the bank's page. The API decides the amount and
+     whether there is anything to pay; this only follows its answer. On success the
+     browser leaves for the bank (busy stays on: nothing else to do here). */
+  const goPay = useCallback(async (bookingId: string) => {
+    setBusy(true);
+    let r: Awaited<ReturnType<typeof startCardPayment>>;
+    try {
+      r = await startCardPayment({ bookingId, locale });
+    } catch {
+      setBusy(false);
+      setErr("paystart");
+      return;
+    }
+    if (r.ok) {
+      window.location.assign(r.formUrl);
+      return;
+    }
+    setBusy(false);
+    if (r.error === "already-paid") setDone("already");
+    else if (r.error === "expired") setErr("payexpired");
+    else if (r.error === "too-many-requests") setErr("toomany");
+    else if (r.error === "not-authenticated") setErr("auth");
+    else setErr("paystart");
+  }, [locale]);
 
   const handleConfirm = useCallback(async () => {
     setErr(null);
@@ -332,6 +396,11 @@ export default function CheckoutInner() {
       return;
     }
     setBusy(false);
+    // ClicToPay step 6: a priced seat with payments on is held, then paid — not « réservé » yet.
+    if (res.ok && cardPayments && res.paymentDue && res.bookingId) {
+      await goPay(res.bookingId);
+      return;
+    }
     if (res.ok) {
       setDoneNote(res.covered ? c.okCovered : res.promoNotice ? c.okPromoGone : null);
       setDone(res.already ? "already" : "new");
@@ -353,7 +422,7 @@ export default function CheckoutInner() {
     else if (res.error === "needs-consent") setErr("consent");
     else if (res.error === "adults-only") setErr("adults"); // phase-a lane L2 (A24): retrying never fixes it
     else setErr("generic");
-  }, [classId, promoCode, c]);
+  }, [classId, promoCode, c, cardPayments, goPay]);
 
   /* Page-scoped styles. --fd (Space Grotesk) has no Arabic glyphs and its negative
      tracking severs Arabic joins, so every display-font surface here has an RTL
@@ -415,6 +484,11 @@ export default function CheckoutInner() {
         padding:12px 14px;font-size:13px;line-height:1.55;margin-bottom:12px;text-align:center}
       .ck-alert a{color:var(--blue);font-weight:700;text-decoration:underline}
       .ck-cta{min-height:52px}
+      .ck-cgv{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;
+        font-size:13.5px;line-height:1.5;color:var(--ink2);margin-bottom:12px}
+      .ck-cgv label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+      .ck-cgv input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--blue)}
+      .ck-cgv a{color:var(--blue);font-weight:700;text-decoration:underline}
       .ck-foot{margin-bottom:32px}
       .ck-state{text-align:center;max-width:460px;margin-inline:auto}
       .ck-state p{font-size:13.5px;color:var(--muted);line-height:1.6;margin:8px 0 18px}
@@ -497,6 +571,12 @@ export default function CheckoutInner() {
     sub && sub.status === "active" && sub.periodStart && sub.periodEnd &&
     at >= Date.parse(sub.periodStart) && at < Date.parse(sub.periodEnd) && sub.usedThisPeriod < sub.sessionsPerMonth,
   );
+  /* ClicToPay step 6. cardMode: payments on and this seat costs something — the screen
+     is a card checkout. needsCgv: payments on and the seat MAY cost something (a free
+     first session the student turns out not to be eligible for is priced by the API),
+     so the box is ticked before any reservation that could lead to a payment. */
+  const cardMode = cardPayments && !cls.is_free_first && !coveredHint && quote.finalTnd > 0;
+  const needsCgv = cardPayments && !coveredHint && cls.price_tnd > 0;
 
   return (
     <div className="ck-wrap">
@@ -545,12 +625,12 @@ export default function CheckoutInner() {
           is the whole reassurance story of this screen. */}
       <div className="panel panel-pad ck-pay">
         <div className="ck-pay-row">
-          <span className="ck-pay-label">{c.payTitle}</span>
-          <span className="ck-pay-amount">{c.payAmount}</span>
+          <span className="ck-pay-label">{cardMode ? c.cardPayTitle : c.payTitle}</span>
+          <span className="ck-pay-amount">{cardMode ? c.cardAmount(quote.finalTnd) : c.payAmount}</span>
         </div>
         <div className="ck-pay-note">
           <Shield />
-          <span>{c.noCard}</span>
+          <span>{cardMode ? c.cardNote : cardPayments ? c.nothingToPay : c.noCard}</span>
         </div>
         <div className="ck-pay-detail">
           {cls.is_free_first ? (
@@ -568,7 +648,7 @@ export default function CheckoutInner() {
           )}
           {/* phase-a lane L3 (A22): the one payment story, labelled "Bientôt" while payments are off. */}
           <div className="mt-2">
-            <PaymentStory locale={locale} />
+            <PaymentStory locale={locale} enabled={cardPayments} />
           </div>
         </div>
       </div>
@@ -577,16 +657,16 @@ export default function CheckoutInner() {
       <div className="ck-next">
         <div className="ck-next-title">{c.nextTitle}</div>
         <ol className="ck-steps">
-          <li><Check /><span>{c.next1}</span></li>
-          <li><Check /><span>{c.next2}</span></li>
-          <li><Check /><span>{c.next3}</span></li>
+          <li><Check /><span>{cardMode ? c.cardNext1(PAYMENT_HOLD_MINUTES) : c.next1}</span></li>
+          <li><Check /><span>{cardMode ? c.cardNext2 : c.next2}</span></li>
+          <li><Check /><span>{cardMode ? c.cardNext3 : c.next3}</span></li>
         </ol>
       </div>
 
       {/* The one rule that actually binds: 48h free, 40% retained after */}
       <div className="ck-cancel">
         <Calendar />
-        <span>{c.cancelRule}</span>
+        <span>{cardMode ? c.cardCancelRule : c.cancelRule}</span>
       </div>
       {/* live-fixes-3 · C: inside 48 h, said before confirming (a client island; nothing for a seat that costs nothing). */}
       {!closed && !soldOut && <LateCancelNote startsAt={cls.starts_at} priceTnd={coveredHint ? 0 : quote.finalTnd} locale={locale} className="lcn-ck" />}
@@ -612,7 +692,11 @@ export default function CheckoutInner() {
                           ? c.errRebookCooldown(errWaitMin)
                           : err === "daily"
                             ? c.errDailyLimit
-                            : c.errGeneric}
+                            : err === "paystart" // ClicToPay step 6
+                              ? c.errPayStart
+                              : err === "payexpired"
+                                ? c.errPayExpired
+                                : c.errGeneric}
           {err === "own" && (
             <>
               {" "}
@@ -654,15 +738,28 @@ export default function CheckoutInner() {
             <Link href="/explore" className="btn btn-primary">{c.otherClasses}</Link>
           </div>
         ) : (
-          <button
-            className="btn btn-primary ck-cta"
-            onClick={handleConfirm}
-            disabled={busy || done !== null}
-            aria-busy={busy}
-          >
-            <Check />
-            <span>{busy ? c.confirming : c.confirm}</span>
-          </button>
+          <>
+            {/* ClicToPay step 6: required before anything that can lead to a card payment. */}
+            {needsCgv && (
+              <div className="ck-cgv">
+                <label>
+                  <input type="checkbox" checked={cgv} onChange={(e) => setCgv(e.target.checked)} data-e2e="checkout-cgv" />
+                  <span>{CGV_ACCEPTANCE[locale]}</span>
+                </label>
+                <Link href="/terms" target="_blank" rel="noopener">{c.cgvRead}</Link>
+              </div>
+            )}
+            <button
+              className="btn btn-primary ck-cta"
+              onClick={handleConfirm}
+              disabled={busy || done !== null || (needsCgv && !cgv)}
+              aria-busy={busy}
+              data-e2e={cardMode ? "checkout-pay" : undefined}
+            >
+              {!cardMode && <Check />}
+              <span>{cardMode ? (busy ? c.paying : c.payCta) : busy ? c.confirming : c.confirm}</span>
+            </button>
+          </>
         )}
       </div>
 

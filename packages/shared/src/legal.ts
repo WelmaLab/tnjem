@@ -108,6 +108,18 @@ export const LATE_CANCEL_RETAINED_PCT = 0.4;
 export const CANCEL_GRACE_MINUTES = 15;
 export const CANCEL_GRACE_MIN_LEAD_MINUTES = 15;
 
+/* ── Card payment (ClicToPay, TEST sandbox; payments stay OFF in production) ──── */
+
+/** The box a student ticks before « Payer par carte »; the checkout links it to /terms.
+    LEGAL-REVIEW: /terms does not yet contain conditions générales de vente for paid
+    seats (price, payment by card, the 15-minute hold, the refund of a cancelled paid
+    seat under §7). Counsel writes them, and TERMS_VERSION moves, before payments are
+    switched on in production. The Arabic wording also needs review. */
+export const CGV_ACCEPTANCE = {
+  fr: "J'accepte les conditions générales de vente",
+  ar: "نقبل الشروط العامة للبيع",
+} as const;
+
 /* ── Décret n° 2015-1619 (private tutoring by serving public-school teachers) ─── */
 
 /** What a tutor declares before their application can be submitted, and its version.

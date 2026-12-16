@@ -149,6 +149,9 @@ export type PricedReserveResult = {
   promoNotice?: string;
   /** VULN-002: seconds to wait, with error rebook-cooldown or daily-limit. */
   retryAfter?: number;
+  /** Card payments on and the seat costs something: held, to be paid next (startCardPayment). */
+  paymentDue?: boolean;
+  bookingId?: string;
 };
 
 /** POST /bookings with the visitor's promo code. The same endpoint as reserveSeat
