@@ -128,6 +128,8 @@ export const RESERVED_SLUGS: readonly string[] = [
   "aide",
   /* december-sprint · B (D12): the centre landing page, /pour-les-centres. */
   "pour-les-centres",
+  /* ClicToPay: /paiement/retour, where the bank sends the browser back (404 while payments are off). */
+  "paiement",
   /* Brand names, not routes. "tnajem" would let a tutor impersonate the
      platform at tnajem.com/tnajem; "9arini" is the name we renamed away from and
      is reserved so nobody squats it. */

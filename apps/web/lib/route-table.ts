@@ -49,6 +49,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "onboarding",
   "onboarding/upgrade",
   "onboarding/verify",
+  "paiement/retour", // ClicToPay: the bank's return page (404 while payments are off)
   "pour-les-centres", // december-sprint · B (D12)
   "pour-les-profs",
   "privacy",
