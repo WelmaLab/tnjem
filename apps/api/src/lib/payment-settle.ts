@@ -38,8 +38,15 @@ export type SettleRow = {
 };
 
 export type SettleStatus = "paid" | "pending" | "failed" | "expired";
-/** `answered`: the bank gave a usable answer (false when unreachable, garbled, or not asked). */
+/** `answered`: the bank gave a usable answer — false when it did not (BANK_DID_NOT_ANSWER),
+    and on such a run nothing may be released, failed or expired (decision 18 Dec, H1). */
 export type Settled = { status: SettleStatus; confirmed: boolean; refundNeeded: boolean; answered?: boolean };
+
+/* « We do not know », never « no » (review 18 Dec, H1): a timeout or dropped connection,
+   an unreadable answer, an answer with no order status, and the bank's own errors
+   5 (access denied / try later) and 7 (system error — the sandbox does answer it).
+   The order stays pending and is asked again on the next run. */
+export const BANK_NO_ANSWER_CODES: ReadonlySet<number> = new Set([5, 7]);
 
 /** Our status as the page reads it, without asking the bank. */
 export function statusOfRow(status: string | null): SettleStatus {
@@ -74,11 +81,11 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
     res = await cardProvider().orderStatus(row.providerRef, opts);
   } catch (e) {
     logEvent("error", "card_payment_check_failed", { orderNumber: row.orderNumber, detail: (e as Error).name });
-    return none;
+    return { ...none, answered: false };
   }
 
   if (res.kind !== "ok") {
-    const answered = res.kind === "provider-error";
+    const answered = res.kind === "provider-error" && !BANK_NO_ANSWER_CODES.has(res.errorCode);
     await db
       .update(payments)
       .set({
@@ -139,7 +146,8 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
   // 0 registered · 5 3DS in progress · 1 pre-authorised (two-phase: never used) · absent.
   if (d.orderStatus === 1) logEvent("warn", "card_payment_preauthorised", { orderNumber: row.orderNumber });
   await db.update(payments).set(seen).where(eq(payments.id, row.id));
-  return { ...none, answered: true };
+  // No order status at all is not an answer (H1); 0, 1 and 5 are: not paid, yet.
+  return { ...none, answered: d.orderStatus !== null };
 }
 
 type Seen = {

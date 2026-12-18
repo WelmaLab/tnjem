@@ -186,13 +186,15 @@ describe("the hold ends", () => {
     assert.equal((await paymentOf(h.ref)).status, "pending");
   });
 
-  test("…but not for ever: 30 minutes past the deadline the seat goes back anyway", async () => {
+  /* Decision 18 Dec (review H1): this used to release the seat anyway 30 minutes past
+     the deadline. A seat is never released on « the bank did not answer »: it waits. */
+  test("…however long: 31 minutes past the deadline, still no answer, the seat still waits", async () => {
     const h = await held({ order: true });
     await pastDue(h.bookingId, 31);
     fetchFails = true;
     await reconcile();
-    assert.equal((await bookingOf(h.bookingId)).status, "cancelled");
-    assert.equal((await paymentOf(h.ref)).status, "expired");
+    assert.equal((await bookingOf(h.bookingId)).status, "reserved");
+    assert.equal((await paymentOf(h.ref)).status, "pending");
   });
 
   test("a hold still running is left alone", async () => {

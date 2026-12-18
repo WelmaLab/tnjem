@@ -10,10 +10,11 @@ import { releaseBookings, type ReleasableBooking } from "./booking-release";
       its pending order (if any) gets ONE last look at the bank. Paid → it is
       settled like any paid order. Otherwise the order becomes `expired` and the
       seat goes back (lib/booking-release.ts: system, waived, payment-expired,
-      worth 0) and the student is told. When the bank does not answer, the seat
-      waits for the next run — but never more than RELEASE_ANYWAY_MS past its
-      deadline: a bank outage must not hold seats for ever, and a payment that
-      lands later is still caught (3).
+      worth 0) and the student is told. When the bank does not answer (a timeout,
+      errors 5 and 7, an answer with no status — payment-settle BANK_NO_ANSWER_CODES),
+      the seat waits for the next run, however long that takes: an order is never
+      released, failed or expired on « we do not know » (decision 18 Dec, H1; this
+      replaced a 30-minute release-anyway).
    2. ORDERS LEFT PENDING. Older than 2 minutes (the student who paid and closed
       the tab before the return page loaded): checked and settled. One that never
       got an order id (register.do did not come back) is closed as failed. One
@@ -25,7 +26,6 @@ import { releaseBookings, type ReleasableBooking } from "./booking-release";
    every write is conditional, so overlapping runs are harmless. */
 
 export const CHECK_AFTER_MS = 2 * 60_000;
-export const RELEASE_ANYWAY_MS = 30 * 60_000;
 export const LATE_WINDOW_MS = 2 * 60 * 60_000;
 export const BATCH = 25;
 export const CONCURRENCY = 4;
@@ -84,7 +84,6 @@ export async function runPaymentReconciliation(opts: { onlyStudents?: string[] }
       bookedPriceTnd: bookings.priceTnd,
       subscriptionId: bookings.subscriptionId,
       promotionId: bookings.promotionId,
-      overdueMs: raw<number>`(extract(epoch from (now() - ${bookings.paymentDueAt})) * 1000)::float8`,
     })
     .from(bookings)
     .innerJoin(classes, eq(bookings.classId, classes.id))
@@ -101,7 +100,7 @@ export async function runPaymentReconciliation(opts: { onlyStudents?: string[] }
       if (r.status === "paid") return; // settled: the seat is paid, not released
       if (r.status === "pending" && r.answered === false) unanswered = true; // the bank did not answer
     }
-    if (unanswered && Number(b.overdueMs) < RELEASE_ANYWAY_MS) {
+    if (unanswered) {
       run.waiting++;
       return;
     }
@@ -157,6 +156,7 @@ export async function runPaymentReconciliation(opts: { onlyStudents?: string[] }
   await inPool(stale.filter((p) => !seen.has(p.id)), CONCURRENCY, async (p) => {
     const r = await settle(p);
     if (r.status !== "pending" || !p.holdPassed) return;
+    if (r.answered === false) return; // the bank did not answer: still pending, asked again next run (H1)
     /* Its hold ended and its seat is not held any more (cancelled, or re-held by a
        newer order): it stops being « pending ». A payment landing later is still
        caught by (3). A seat still held is (1)'s business. */
