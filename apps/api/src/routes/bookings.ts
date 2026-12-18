@@ -256,11 +256,16 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
            may take the subscription's lock, still before any row lock. A free
            first session is never charged to the quota. */
         const covering = isFree ? null : await coveringSubscription(tx, uid, cls.tutorId, new Date(cls.scheduledAt));
+        /* Locked until the commit (review 18 Dec): two re-books of a released seat, or a
+           re-book racing a late card payment that re-claims it (lib/payment-settle.ts
+           locks this row too), each read « cancelled » and claimed a seat — two seats
+           for one booking, and a PAID booking turned back into an unpaid hold. */
         const [existing] = await tx
           .select()
           .from(bookings)
           .where(and(eq(bookings.classId, classId.value), eq(bookings.studentId, uid)))
-          .limit(1);
+          .limit(1)
+          .for("update");
         if (existing && existing.status !== "cancelled") {
           // ClicToPay step 3: a seat held for payment, still unpaid, can be paid from here.
           if (cardOn && existing.status === "reserved" && existing.paymentDueAt) {
@@ -322,7 +327,8 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
               ...growth, // espace prof v2 · growth (P5): this booking's own price, promotion and cover
               paymentDueAt, // ClicToPay step 3
             })
-            .where(eq(bookings.id, existing.id));
+            // Only a cancelled row is re-booked; the lock above makes this a guarantee.
+            .where(and(eq(bookings.id, existing.id), eq(bookings.status, "cancelled")));
           held.bookingId = existing.id;
         } else {
           const [inserted] = await tx.insert(bookings).values({

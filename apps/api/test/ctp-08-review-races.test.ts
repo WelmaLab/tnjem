@@ -123,7 +123,7 @@ describe("review 18 Dec · a cancel or a re-book racing a settlement", () => {
     assert.equal(led.amount_tnd, "40.00", "the ledger values a PAID seat at its price, not as an unpaid hold");
   });
 
-  test("the student re-books while a late payment re-claims the seat: one seat, and the booking stays paid", { todo: "review 18 Dec (critical): fixed in the next commit" }, async () => {
+  test("the student re-books while a late payment re-claims the seat: one seat, and the booking stays paid", async () => {
     const o = await ordered();
     // The hold ran out and the job released the seat (payment-expired).
     await sql`update bookings set payment_due_at = now() - interval '1 minute' where id = ${o.bookingId}`;
