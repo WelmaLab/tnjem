@@ -1,5 +1,6 @@
-import { and, eq, inArray, sql as raw, bookings, classes, tutors } from "@tnajem/db";
+import { and, eq, inArray, bookings, classes, tutors } from "@tnajem/db";
 import { db } from "../db";
+import { SEAT_OPENS_CLASS } from "./seat-access";
 
 /* WHO MAY OPEN A MATERIAL — THE ONE RULE (student-space-v1 · pages, contract C6).
 
@@ -77,7 +78,8 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
       .where(
         and(
           eq(bookings.studentId, uid),
-          raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`,
+          SEAT_OPENS_CLASS, // review 18 Dec: a seat held for its card payment opens no material
+
           scope ? inArray(classes.tutorId, scope) : undefined,
         ),
       )

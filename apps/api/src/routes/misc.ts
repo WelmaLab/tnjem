@@ -15,6 +15,7 @@ import { resolveMeetUrl, jitsiJoinUrl } from "@tnajem/shared/live";
 import { publicDisplayName, publicTutorName } from "@tnajem/shared"; // live-fixes-3 · B2
 import { vOptionalPhone } from "@tnajem/shared"; // phase-a lane L5 (A18.2)
 import { db } from "../db";
+import { seatOpensClass } from "../lib/seat-access";
 import { getSession } from "../lib/session";
 import { maskAndFlag } from "../lib/contact-guard";
 import { checkRateLimit } from "../lib/rate-limit";
@@ -346,7 +347,9 @@ export async function miscRoutes(app: FastifyInstance): Promise<void> {
       .from(bookings)
       .where(and(eq(bookings.classId, cls.id), eq(bookings.studentId, uid)))
       .limit(1);
-    if (bk && bk.status !== "cancelled") {
+    /* review 18 Dec: a seat held for its card payment opens no room until paid; the
+       student sees the « book this class » screen, which leads back to paying. */
+    if (seatOpensClass(bk)) {
       return { canJoin: true, role: "student" as const, meetUrl: room(publicDisplayName(session.profile.fullName)) };
     }
 

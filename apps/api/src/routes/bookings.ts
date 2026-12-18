@@ -24,6 +24,7 @@ import { isAdult, minorsAllowed } from "@tnajem/shared"; // phase-a lane L2 (A24
 import { publicTutorName } from "@tnajem/shared"; // phase-a lane L2 (A23)
 import { paymentsEnabled } from "@tnajem/shared/payments";
 import { db } from "../db";
+import { seatOpensClass } from "../lib/seat-access";
 import { getSession } from "../lib/session";
 import { checkRateLimit, peekRateLimit } from "../lib/rate-limit";
 import { recomputeTutorStats } from "../lib/stats";
@@ -660,6 +661,8 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
         meetUrl: classes.meetUrl,
         replayUrl: classes.replayUrl,
         tutorName: tutors.fullName,
+        bookingStatus: bookings.status, // review 18 Dec: a seat held for payment shows, but opens no room
+        paymentDueAt: bookings.paymentDueAt,
       })
       .from(bookings)
       .innerJoin(classes, eq(bookings.classId, classes.id))
@@ -695,8 +698,9 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
         status: effectiveClassStatus({ scheduledAt: r.scheduledAt, durationMin: r.durationMin, status: r.status }),
         // Never blank: falls back to the class's private token room. This list is the
         // student's own live bookings, so the room is theirs to have.
-        meetUrl: resolveMeetUrl({ roomToken: r.roomToken, meetUrl: r.meetUrl }),
-        replayUrl: r.replayUrl ?? undefined,
+        /* review 18 Dec: not for a seat still waiting for its card payment. */
+        meetUrl: seatOpensClass({ status: r.bookingStatus, paymentDueAt: r.paymentDueAt }) ? resolveMeetUrl({ roomToken: r.roomToken, meetUrl: r.meetUrl }) : undefined,
+        replayUrl: seatOpensClass({ status: r.bookingStatus, paymentDueAt: r.paymentDueAt }) ? (r.replayUrl ?? undefined) : undefined,
       };
     });
 

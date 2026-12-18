@@ -30,6 +30,7 @@ import type { Role } from "@tnajem/shared"; // phase-a lane L2 (A17)
 import { publicTutorName } from "@tnajem/shared"; // phase-a lane L2 (A23)
 import { freeFirstStillAvailable } from "../lib/free-first-entitlement"; // phase-a/integrate (A6)
 import { db } from "../db";
+import { seatOpensClass } from "../lib/seat-access";
 import { getSession } from "../lib/session";
 import { recomputeTutorStats } from "../lib/stats";
 import { cancelClassForEveryone } from "../lib/class-cancel";
@@ -267,17 +268,20 @@ export async function classRoutes(app: FastifyInstance): Promise<void> {
     const isOwner = Boolean(uid && tut?.profileId === uid);
 
     let hasBooking = false;
+    let paidSeat = false;
     let bookedFree = false; // phase-a/integrate (A6)
     if (uid) {
       const [bk] = await db
-        .select({ status: bookings.status, isFree: bookings.isFree })
+        .select({ status: bookings.status, isFree: bookings.isFree, paymentDueAt: bookings.paymentDueAt })
         .from(bookings)
         .where(and(eq(bookings.classId, c.id), eq(bookings.studentId, uid)))
         .limit(1);
       hasBooking = Boolean(bk && bk.status !== "cancelled");
+      paidSeat = seatOpensClass(bk); // review 18 Dec: a seat held for payment opens no link
       bookedFree = hasBooking && Boolean(bk?.isFree);
     }
     const entitled = isOwner || hasBooking;
+    const opens = isOwner || paidSeat; // the links: the owner, or a seat that is not waiting for its payment
 
     /* A non-verified tutor's class is visible only to the tutor themselves and to
        students who already hold a booking — so a tutor whose status changed after
@@ -320,10 +324,10 @@ export async function classRoutes(app: FastifyInstance): Promise<void> {
       // EFFECTIVE: the tutor's opt-in gates the per-class flag — and, for a signed-in
       // student, whether they still have their free first session with this tutor.
       is_free_first: freeFirstShown,
-      meet_url: entitled ? resolveMeetUrl(c) : undefined,
-      whiteboard_url: entitled ? (c.whiteboardUrl ?? undefined) : undefined,
-      quiz_url: entitled ? (c.quizUrl ?? undefined) : undefined,
-      replay_url: entitled ? (c.replayUrl ?? undefined) : undefined,
+      meet_url: opens ? resolveMeetUrl(c) : undefined,
+      whiteboard_url: opens ? (c.whiteboardUrl ?? undefined) : undefined,
+      quiz_url: opens ? (c.quizUrl ?? undefined) : undefined,
+      replay_url: opens ? (c.replayUrl ?? undefined) : undefined,
       // student-space-v1 · H2 (C7): `done` once start + duration has passed, before the cron writes it.
       status: effectiveClassStatus({ scheduledAt: c.scheduledAt, durationMin: c.durationMin, status: c.status }),
       // phase-a lane L4 (A9): the tutor by SLUG — the page no longer searches by name.
