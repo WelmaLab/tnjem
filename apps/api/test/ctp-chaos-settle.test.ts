@@ -368,7 +368,7 @@ describe("chaos · the tutor cancels the class while a payment is pending", () =
     assert.equal((await seats(o.cls.id)).seats_taken, 0);
   });
 
-  test("RACE: a late payment re-claims its seat WHILE the tutor cancels the class: the paid order is still flagged for refund", { todo: "review 18 Dec (critical): fixed in the next commit" }, async () => {
+  test("RACE: a late payment re-claims its seat WHILE the tutor cancels the class: the paid order is still flagged for refund", async () => {
     /* Order of events, forced with a row lock on the class:
        1. the late payment's settlement is waiting to re-claim the seat (classes row);
        2. the class cancel has read its list of live bookings (this one is cancelled

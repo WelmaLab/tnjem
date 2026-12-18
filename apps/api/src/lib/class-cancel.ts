@@ -42,19 +42,14 @@ export async function cancelClassForEveryone(
     notifyKey: "classCancelledByTutor" | "classCancelledByPlatform";
   },
 ): Promise<number> {
-  /* Read the live bookings BEFORE the transaction, so the notifications after it
-     know who to tell. notify() does I/O and must never run inside a write tx. */
-  const live = await db
-    .select({
-      id: bookings.id, studentId: bookings.studentId, isFree: bookings.isFree,
-      // espace prof v2 · growth (P5): the seat's own price, its cover and its promotion.
-      bookedPriceTnd: bookings.priceTnd, subscriptionId: bookings.subscriptionId, promotionId: bookings.promotionId,
-    })
-    .from(bookings)
-    .where(and(eq(bookings.classId, c.id), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`));
-
+  /* The live bookings come from the cancelling UPDATE itself (RETURNING), inside the
+     transaction and after the class row is locked. Read before the transaction, the
+     list missed a booking that turned live in between — a late card payment
+     re-claiming its seat (lib/payment-settle.ts) — which was then cancelled with no
+     ledger row and no refund flag (review 18 Dec). notify() does I/O and still runs
+     after the commit, from this same list. */
   const now = Date.now();
-  await db.transaction(async (tx) => {
+  const live = await db.transaction(async (tx) => {
     await tx
       .update(classes)
       /* Seats to zero rather than decremented per booking: the class is gone, so
@@ -62,10 +57,15 @@ export async function cancelClassForEveryone(
       .set({ status: "cancelled", seatsTaken: 0 })
       .where(eq(classes.id, c.id));
 
-    await tx
+    const live = await tx
       .update(bookings)
       .set({ status: "cancelled" })
-      .where(and(eq(bookings.classId, c.id), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`));
+      .where(and(eq(bookings.classId, c.id), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`))
+      .returning({
+        id: bookings.id, studentId: bookings.studentId, isFree: bookings.isFree,
+        // espace prof v2 · growth (P5): the seat's own price, its cover and its promotion.
+        bookedPriceTnd: bookings.priceTnd, subscriptionId: bookings.subscriptionId, promotionId: bookings.promotionId,
+      });
 
     for (const b of live) {
       const outcome = cancellationOutcome({
@@ -97,6 +97,7 @@ export async function cancelClassForEveryone(
     }
 
     await recomputeTutorStats(c.tutorId, tx);
+    return live;
   });
 
   for (const b of live) {
