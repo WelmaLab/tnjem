@@ -8,16 +8,16 @@ import { UserText } from "@/components/UserText";
 import { bilingual } from "@/lib/i18n";
 import { formatNumericDate, tunisClock } from "@tnajem/shared";
 import { checkCardPayment, type CheckCardPaymentResult } from "@/app/actions-payments";
+import { nextPoll, type PollInput } from "@/lib/payment-poll";
 
 /* The page the bank sends the browser back to. It shows what the API says about
    THIS student's order — never what the URL says. Pending is re-asked every few
    seconds for a minute (the bank can take a moment after 3-D Secure), then the page
-   says it keeps checking: the reconciliation job finishes it even if this tab is
-   closed. `issue` (the failUrl) changes only the waiting sentence. No provider is
-   named here (payment-story.test). */
-
-const POLL_MS = 3_000;
-const POLL_FOR_MS = 60_000;
+   says it keeps checking and keeps asking, less often (lib/payment-poll.ts). A check
+   that fails or times out is « still checking », never a failure: only the bank
+   saying refused shows one (decision 18 Dec, review M6). The reconciliation job
+   finishes it even if this tab is closed. `issue` (the failUrl) changes only the
+   waiting sentence. No provider is named here (payment-story.test). */
 
 const copy = bilingual({
   fr: {
@@ -44,7 +44,6 @@ const copy = bilingual({
     unknownBody: "Ce lien ne correspond à aucun paiement de ton compte. Si tu viens de payer, connecte-toi avec le compte qui a réservé.",
     myClasses: "Mes cours",
     explore: "Voir les séances",
-    errorBody: "La vérification n'a pas marché. Réessaie dans un instant.",
     again: "Vérifier de nouveau",
   },
   ar: {
@@ -71,14 +70,12 @@ const copy = bilingual({
     unknownBody: "الرابط هذا ما يتّبع حتى خلاص في الحساب متاعك. كان توّا خلّصت، أدخل بالحساب اللي حجز.",
     myClasses: "حصصي",
     explore: "شوف الحصص",
-    errorBody: "التثبّت ما مشاش. عاود بعد شويّة.",
     again: "ثبّت من جديد",
   },
 });
 
 type View =
   | { kind: "checking" }
-  | { kind: "error" }
   | { kind: "slow"; classId?: string }
   | (Extract<CheckCardPaymentResult, { ok: true }> & { kind: "answer" });
 
@@ -87,6 +84,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
   const c = copy[locale];
   const [view, setView] = useState<View>({ kind: "checking" });
   const startedAt = useRef(Date.now());
+  const slowPolls = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const ask = useCallback(async () => {
@@ -94,27 +92,24 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
       setView({ kind: "answer", ok: true, status: "unknown" });
       return;
     }
-    let r: CheckCardPaymentResult;
+    let r: CheckCardPaymentResult | null = null;
+    let input: PollInput;
     try {
       r = await checkCardPayment({ ref: reference, issue });
-    } catch {
-      setView({ kind: "error" });
-      return;
-    }
-    if (!r.ok) {
       // Rate-limited or refused: keep waiting calmly, like a pending answer.
-      r = { ok: true, status: "pending" };
+      input = r.ok ? { outcome: "answer", status: r.status } : { outcome: "refused", retryAfterSec: r.retryAfter };
+    } catch {
+      input = { outcome: "threw" }; // a timeout or a dropped call: we do not know yet
     }
-    if (r.status === "pending") {
-      if (Date.now() - startedAt.current >= POLL_FOR_MS) {
-        setView({ kind: "slow", classId: r.classId });
-        return;
-      }
+    const step = nextPoll({ elapsedMs: Date.now() - startedAt.current, slowPolls: slowPolls.current }, input);
+    slowPolls.current = step.slowPolls;
+    if (step.view === "final" && r?.ok) {
       setView({ kind: "answer", ...r });
-      timer.current = setTimeout(ask, POLL_MS);
       return;
     }
-    setView({ kind: "answer", ...r });
+    const classId = r?.ok ? r.classId : undefined;
+    setView(step.view === "slow" ? { kind: "slow", classId } : { kind: "answer", ok: true, status: "pending", classId });
+    if (step.delayMs !== null) timer.current = setTimeout(ask, step.delayMs);
   }, [reference, issue]);
 
   useEffect(() => {
@@ -125,7 +120,9 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
   }, [ask]);
 
   const again = () => {
+    if (timer.current) clearTimeout(timer.current);
     startedAt.current = Date.now();
+    slowPolls.current = 0;
     setView({ kind: "checking" });
     void ask();
   };
@@ -141,15 +138,9 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
           </div>
         )}
 
-        {view.kind === "error" && (
-          <div className="pr-state">
-            <p>{c.errorBody}</p>
-            <button type="button" className="btn btn-primary" onClick={again}>{c.again}</button>
-          </div>
-        )}
-
         {view.kind === "slow" && (
           <div className="pr-state" data-e2e="payment-return-slow">
+            <Spinner />
             <h1>{c.slowTitle}</h1>
             <p>{c.slowBody}</p>
             <button type="button" className="btn btn-primary" onClick={again}>{c.again}</button>
