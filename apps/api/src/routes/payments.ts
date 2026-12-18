@@ -175,16 +175,41 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     if (result.kind === "ok") {
-      await db
-        .update(payments)
-        .set({ providerRef: result.data.orderId, formUrl: result.data.formUrl, updatedAt: new Date() })
-        .where(eq(payments.id, paymentId));
-      // The seat's deadline follows this order's hold (a booking never outlives its payment window).
-      await db
-        .update(bookings)
-        .set({ paymentDueAt: holdExpiresAt })
-        .where(and(eq(bookings.id, bookingId), eq(bookings.status, "reserved")));
-      return { ok: true, formUrl: result.data.formUrl };
+      const { orderId, formUrl } = result.data;
+      /* The page goes out only if, NOW, the order is still pending and the seat still
+         held (review 18 Dec). register.do can outlast the reconciliation job, which
+         meanwhile closes an order it never saw an id for (no-order) or releases the
+         seat at its deadline; a page handed out then is a payment we never settle.
+         Payment row first, then the booking: the order lib/payment-settle.ts locks in. */
+      const opened = await db.transaction(async (tx) => {
+        const [p] = await tx.select({ status: payments.status }).from(payments).where(eq(payments.id, paymentId)).for("update");
+        if (p?.status !== "pending") {
+          // The bank's order exists whatever happened here: keep its id for the record, never its page.
+          await tx.update(payments).set({ providerRef: orderId, updatedAt: new Date() }).where(eq(payments.id, paymentId));
+          return p?.status === "expired" ? "expired" : "closed";
+        }
+        // The seat's deadline follows this order's hold (a booking never outlives its payment window).
+        const held = await tx
+          .update(bookings)
+          .set({ paymentDueAt: holdExpiresAt })
+          .where(and(
+            eq(bookings.id, bookingId),
+            eq(bookings.status, "reserved"),
+            raw`(${bookings.paymentDueAt} is null or ${bookings.paymentDueAt} > now())`,
+          ))
+          .returning({ id: bookings.id });
+        if (held.length === 0) {
+          await tx.update(payments).set({ providerRef: orderId, status: "expired", updatedAt: new Date() }).where(eq(payments.id, paymentId));
+          return "expired";
+        }
+        await tx.update(payments).set({ providerRef: orderId, formUrl, updatedAt: new Date() }).where(eq(payments.id, paymentId));
+        return "ok";
+      });
+      if (opened === "ok") return { ok: true, formUrl };
+      req.log.warn({ orderNumber, outcome: opened }, "card payment: the order was closed while register.do ran — no page handed out");
+      return opened === "expired"
+        ? { ok: false, error: "expired" }
+        : { ok: false, error: "provider-unreachable", message: START_FAILED_MESSAGE };
     }
 
     // 4.1.6: failed with the code; the raw answer is in the adapter's log (and the recette log in TEST).

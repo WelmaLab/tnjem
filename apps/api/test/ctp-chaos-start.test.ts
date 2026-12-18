@@ -223,7 +223,25 @@ describe("chaos · the seat changes under the order", () => {
     assert.equal(r.body.formUrl, undefined);
   });
 
-  test("the hold ends while register.do is still out, and the job gives the seat back: the student is NOT sent to pay for it", { todo: "review 18 Dec (critical): fixed in a following commit" }, async () => {
+  test("register.do stalls past the job's 2 minutes, the job closes the order (no-order), then the bank answers: no page is handed out", async () => {
+    const h = await held();
+    const g = gate();
+    register = async (p, s) => {
+      await g.opened;
+      return okRegister(p, s);
+    };
+    const pending = start(h.cookie, h.bookingId);
+    await waitFor(() => registers().length >= 1, "register.do");
+    await sql`update payments set created_at = now() - interval '3 minutes' where booking_id = ${h.bookingId}`;
+    await runPaymentReconciliation({ onlyStudents: [h.student.id] });
+    assert.equal((await paymentsOf(h.bookingId))[0].status, "failed");
+    g.open();
+    const r = await pending;
+    assert.equal(r.body.ok, false, "a page was handed out for an order we already closed — paid there, failed here for good");
+    assert.equal(r.body.formUrl, undefined);
+  });
+
+  test("the hold ends while register.do is still out, and the job gives the seat back: the student is NOT sent to pay for it", async () => {
     const h = await held();
     const g = gate();
     register = async (p, s) => {
