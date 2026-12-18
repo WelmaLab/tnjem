@@ -29,7 +29,8 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: tnajem
+          # Not "tnajem": the API suite refuses that name (apps/api/test/test-env.ts).
+          POSTGRES_DB: tnajem_ci
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
@@ -41,7 +42,7 @@ jobs:
       # The e2e harness (e2e/support/env.ts) refuses any database that is not on
       # localhost — it seeds and deletes rows. The service is published on 127.0.0.1,
       # so that rail is satisfied honestly rather than bypassed.
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tnajem
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tnajem_ci
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
