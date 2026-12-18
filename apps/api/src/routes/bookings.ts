@@ -453,7 +453,11 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
     // phase-a lane L3 (A21): the same shared definition the dashboard's warning uses.
     const movedAfterBooking = isMovedAfterBooking(bk.createdAt, cls.rescheduledAt);
 
-    const outcome = cancellationOutcome({
+    /* The outcome is a function of the booking row, and it is computed again inside
+       the transaction from the row as LOCKED there (review 18 Dec): a card payment
+       settling between this read and the cancel turns a 0-valued unpaid hold into a
+       paid seat, and that seat's refund must be the one recorded and flagged. */
+    const outcomeFor = (bk: typeof bookings.$inferSelect) => cancellationOutcome({
       scheduledAt: cls.scheduledAt,
       // espace prof v2 · growth (P5): the price THIS seat was booked at (after its
       // promotion); a seat covered by a monthly subscription is worth 0 on its own.
@@ -466,6 +470,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
          by Postgres, reset by a re-booking (A8), never anything the client sent. */
       bookedAt: bk.createdAt,
     });
+    let outcome = outcomeFor(bk);
 
     const [tut] = await db.select().from(tutors).where(eq(tutors.id, cls.tutorId)).limit(1);
 
@@ -474,6 +479,10 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
        Two concurrent cancels of the same booking would otherwise both pass a plain
        read and both give the seat back — freeing a seat that never existed. */
     const released = await db.transaction(async (tx) => {
+      // The booking as it is NOW, locked until the commit (lib/payment-settle.ts locks it too).
+      const [locked] = await tx.select().from(bookings).where(eq(bookings.id, bookingId.value)).for("update");
+      if (!locked || locked.status === "cancelled") return false;
+      outcome = outcomeFor(locked);
       const rows = await tx
         .update(bookings)
         .set({ status: "cancelled" })
@@ -538,7 +547,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
                minutes of the booking. A free seat cancelled then is not spent either. */
             : outcome.grace
               ? BOOKING_GRACE_REASON
-              : cancelSpendsFreeFirst({ actor: "student", wasFree: bk.isFree, late: outcome.late, waived: false, grace: outcome.grace })
+              : cancelSpendsFreeFirst({ actor: "student", wasFree: locked.isFree, late: outcome.late, waived: false, grace: outcome.grace })
                 ? FREE_FIRST_SPENT_REASON
                 : null,
         })
@@ -548,7 +557,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       // The link this student may have fetched stops working (lib/room-rotation.ts).
       await rotateRoomToken(tx, cls.id);
       // espace prof v2 · growth (P5): the promotion use this seat took goes back.
-      if (bk.promotionId) await releasePromotionUse(tx, bk.promotionId);
+      if (locked.promotionId) await releasePromotionUse(tx, locked.promotionId);
       // ClicToPay step 5 (4.6): a PAID seat — what the rule releases is owed back, by hand.
       await flagRefundForCancelledBooking(tx, bookingId.value, outcome.releasedTnd);
       return true;
