@@ -73,8 +73,8 @@ export function paidPerP2(row: Pick<SettleRow, "amountMillimes" | "currency" | "
 /** Ask the bank about one order and settle it. Never throws for a bank problem: « pending ». */
 export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } = {}): Promise<Settled> {
   const none: Settled = { status: statusOfRow(row.status), confirmed: false, refundNeeded: false };
-  // Only an order the bank knows (pending, or expired and maybe paid late) is worth a call.
-  if (!row.providerRef || (row.status !== "pending" && row.status !== "expired")) return none;
+  // Only an order the bank knows (pending, or expired/failed and maybe paid late — H2) is worth a call.
+  if (!row.providerRef || (row.status !== "pending" && row.status !== "expired" && row.status !== "failed")) return none;
 
   let res: Awaited<ReturnType<ReturnType<typeof cardProvider>["orderStatus"]>>;
   try {
@@ -149,7 +149,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
     await db
       .update(payments)
       .set({ ...seen, status: "refunded" })
-      .where(and(eq(payments.id, row.id), raw`${payments.status} in ('pending', 'expired')`));
+      .where(and(eq(payments.id, row.id), raw`${payments.status} in ('pending', 'expired', 'failed')`));
     return { status: "failed", confirmed: false, refundNeeded: false };
   }
 
@@ -178,7 +178,7 @@ async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
       .from(payments)
       .where(eq(payments.id, row.id))
       .for("update");
-    if (!cur || (cur.status !== "pending" && cur.status !== "expired")) {
+    if (!cur || (cur.status !== "pending" && cur.status !== "expired" && cur.status !== "failed")) {
       return { moved: false, confirmed: false, refund: false, classId: null, studentId: null, tutorId: null };
     }
     await tx.update(payments).set({ ...seen, status: "paid", paidAt: new Date() }).where(eq(payments.id, row.id));

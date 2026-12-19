@@ -268,12 +268,13 @@ describe("chaos · the hold ends while the student is on the bank page (Q3)", ()
     assert.equal(await notes(o.student.id, "paymentLateRefund"), 1);
   });
 
-  test("a late payment first seen 3 hours after its hold (job down or bank down meanwhile) is still settled, never left « expired »", { todo: "review 18 Dec (high): the late window is 2 h — after the recette (reconciliation report)" }, async () => {
+  test("a late payment first seen 3 hours after its hold (job down or bank down meanwhile) is still settled, never left « expired »", async () => {
     const o = await ordered();
     await pastDue(o.bookingId);
     await reconcile([o.student.id]); // expired, released
     // Then the student paid on the bank page, closed the tab, and nothing could reach the bank for 3 hours.
-    await sql`update payments set hold_expires_at = now() - interval '3 hours', created_at = now() - interval '3 hours 15 minutes' where order_number = ${o.ref}`;
+    await sql`update payments set hold_expires_at = now() - interval '3 hours', created_at = now() - interval '3 hours 15 minutes',
+              last_checked_at = now() - interval '3 hours' where order_number = ${o.ref}`; // H2: nothing reached the bank meanwhile
     answerFor = (ref) => paid(ref);
     await reconcile([o.student.id]);
     const p = await paymentOf(o.ref);

@@ -19,14 +19,26 @@ import { releaseBookings, type ReleasableBooking } from "./booking-release";
       the tab before the return page loaded): checked and settled. One that never
       got an order id (register.do did not come back) is closed as failed. One
       whose hold has ended and whose booking is no longer held is expired.
-   3. LATE PAYMENTS (Q3). Orders expired in the last LATE_WINDOW_MS are looked at
-      again: the bank's page outlives our hold by a few minutes.
+   3. LATE PAYMENTS (Q3). An order the bank knows (it has an orderId), expired or
+      failed, with no FINAL status from the bank yet (2 paid, 3 cancelled, 4 refunded,
+      6 declined) is looked at again: the bank's page outlives our hold, and the job
+      or the bank can be down for a while. Every run for LATE_EVERY_RUN_MS after the
+      hold ended, then at most once every LATE_RECHECK_MS, for LATE_WINDOW_MS (review
+      18 Dec · H2: this used to stop after 2 hours, so a payment first seen later was
+      never noticed). A final status ends it.
 
    Small batches, small concurrency: a handful of bank calls per run. Idempotent:
    every write is conditional, so overlapping runs are harmless. */
 
 export const CHECK_AFTER_MS = 2 * 60_000;
-export const LATE_WINDOW_MS = 2 * 60 * 60_000;
+/** Review 18 Dec · H2: how long an order with no final status is still looked for. */
+export const LATE_WINDOW_MS = 7 * 24 * 60 * 60_000;
+/** …asked on every run for this long after its hold ended… */
+export const LATE_EVERY_RUN_MS = 2 * 60 * 60_000;
+/** …then at most once per this. */
+export const LATE_RECHECK_MS = 60 * 60_000;
+/** The bank's final order statuses: nothing changes after these. */
+export const FINAL_ORDER_STATUSES = [2, 3, 4, 6] as const;
 export const BATCH = 25;
 export const CONCURRENCY = 4;
 
@@ -172,18 +184,23 @@ export async function runPaymentReconciliation(opts: { onlyStudents?: string[] }
     run.expired += closed.length;
   });
 
-  /* ── 3. Late payments on recently expired orders (Q3) ──────────────────── */
+  /* ── 3. Late payments: orders with no final answer yet (Q3, H2) ───────── */
+  const holdEnded = raw`coalesce(${payments.holdExpiresAt}, ${payments.createdAt})`;
   const late = await db
     .select(settleCols)
     .from(payments)
     .where(and(
-      eq(payments.status, "expired"),
+      inArray(payments.status, ["expired", "failed"]),
       eq(payments.rail, "clictopay"),
       isNotNull(payments.providerRef),
-      raw`coalesce(${payments.holdExpiresAt}, ${payments.createdAt}) > now() - ${LATE_WINDOW_MS} * interval '1 millisecond'`,
+      raw`(${payments.orderStatus} is null or ${payments.orderStatus} not in (${raw.raw(FINAL_ORDER_STATUSES.join(", "))}))`,
+      raw`${holdEnded} > now() - ${LATE_WINDOW_MS} * interval '1 millisecond'`,
+      raw`(${holdEnded} > now() - ${LATE_EVERY_RUN_MS} * interval '1 millisecond'
+           or ${payments.lastCheckedAt} is null
+           or ${payments.lastCheckedAt} < now() - ${LATE_RECHECK_MS} * interval '1 millisecond')`,
       scopeP,
     ))
-    .orderBy(payments.updatedAt)
+    .orderBy(raw`${payments.lastCheckedAt} asc nulls first`)
     .limit(BATCH);
   await inPool(late.filter((p) => !seen.has(p.id)), CONCURRENCY, async (p) => {
     await settle(p);
