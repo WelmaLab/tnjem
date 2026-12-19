@@ -122,6 +122,7 @@ const copy = bilingual({
     paying: "On ouvre la page de paiement…",
     errPayStart: "Le paiement n'a pas pu démarrer. Ta place reste réservée quelques minutes : réessaie dans un instant.",
     errPayExpired: "Le délai pour payer cette place est dépassé : elle va être libérée. Réessaie dans quelques minutes s'il reste des places.",
+    errPayTooLate: "La séance commence dans moins de 15 minutes : il n'est plus possible de la payer en ligne. Ta place va être libérée et rien n'a été débité.",
   },
   ar: {
     title: "أكّد حجزي",
@@ -202,6 +203,7 @@ const copy = bilingual({
     paying: "قاعدين نحلّو صفحة الخلاص…",
     errPayStart: "الخلاص ما بداش. بلاصتك تبقى محجوزة شويّة دقايق : عاود بعد لحظة.",
     errPayExpired: "وقت الخلاص على البلاصة هاذي وفى : باش تتحرّر. عاود بعد شويّة دقايق كان مازالت بلايص.",
+    errPayTooLate: "الحصّة تبدا في أقل من 15 دقيقة : ما عادش تنجّم تخلّصها أونلاين. بلاصتك باش تتحرّر وحتى مبلغ ما تنحّى.",
   },
 });
 
@@ -349,7 +351,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
     }).catch(() => {});
     getMySubscription(tutorSlug).then((r) => setSub(r.ok ? (r.subscription ?? null) : null)).catch(() => {});
   }, [tutorSlug, searchParams, classId]);
-  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "own" | "toomany" | "cooldown" | "daily" | "paystart" | "payexpired" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
+  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "own" | "toomany" | "cooldown" | "daily" | "paystart" | "payexpired" | "paytoolate" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
   const [errWaitMin, setErrWaitMin] = useState(1); // VULN-002: the cooldown left, in whole minutes
 
   // ClicToPay step 6: the CGV box, required before any card payment.
@@ -375,6 +377,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
     setBusy(false);
     if (r.error === "already-paid") setDone("already");
     else if (r.error === "expired") setErr("payexpired");
+    else if (r.error === "too-late") setErr("paytoolate"); // review 18 Dec · H5
     else if (r.error === "too-many-requests") setErr("toomany");
     else if (r.error === "not-authenticated") setErr("auth");
     else setErr("paystart");
@@ -696,7 +699,9 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
                               ? c.errPayStart
                               : err === "payexpired"
                                 ? c.errPayExpired
-                                : c.errGeneric}
+                                : err === "paytoolate" // review 18 Dec · H5
+                                  ? c.errPayTooLate
+                                  : c.errGeneric}
           {err === "own" && (
             <>
               {" "}

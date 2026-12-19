@@ -9,6 +9,13 @@
     reservation, and again from each « Payer par carte »; then the seat goes back. */
 export const PAYMENT_HOLD_MINUTES = 15;
 export const PAYMENT_HOLD_MS = PAYMENT_HOLD_MINUTES * 60_000;
+/** Review 18 Dec · H5: however many « Payer » after refused cards, a seat's payment
+    deadline never goes past this long after it was reserved (two full holds). */
+export const PAYMENT_HOLD_MAX_MINUTES = 30;
+export const PAYMENT_HOLD_MAX_MS = PAYMENT_HOLD_MAX_MINUTES * 60_000;
+/** …and « Payer » is refused once the class starts within this. */
+export const PAYMENT_START_CUTOFF_MINUTES = 15;
+export const PAYMENT_START_CUTOFF_MS = PAYMENT_START_CUTOFF_MINUTES * 60_000;
 
 /** ClicToPay's orderNumber is AN..32 (Manuel v1.0 §4). */
 export const MAX_ORDER_NUMBER_LENGTH = 32;

@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { and, eq, sql as raw, bookings, classes, payments, tutors } from "@tnajem/db";
 import { vUuid, commissionOn, publicTutorName } from "@tnajem/shared";
-import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MS, newOrderNumber, tndToMillimes } from "@tnajem/shared/card-payment";
+import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MAX_MS, PAYMENT_HOLD_MS, PAYMENT_START_CUTOFF_MS, newOrderNumber, tndToMillimes } from "@tnajem/shared/card-payment";
 import { db } from "../db";
 import { getSession } from "../lib/session";
 import { checkRateLimit } from "../lib/rate-limit";
@@ -84,6 +84,7 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
         subscriptionId: bookings.subscriptionId,
         bookedPriceTnd: bookings.priceTnd,
         paymentDueAt: bookings.paymentDueAt,
+        reservedAt: bookings.createdAt, // review 18 Dec · H5: the hold's ceiling counts from here
         classTitle: classes.title,
         scheduledAt: classes.scheduledAt,
         classStatus: classes.status,
@@ -115,6 +116,13 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
     if (amountMillimes <= 0) return { ok: false, error: "not-payable" };
     // The hold ran out: the reconciliation job gives the seat back (4.2).
     if (bk.paymentDueAt && new Date(bk.paymentDueAt).getTime() <= now) return { ok: false, error: "expired" };
+    /* Review 18 Dec · H5: the hold has a ceiling. Each « Payer » after a refused card
+       used to give 15 more minutes, so one student could sit on the last seat. The
+       deadline never goes past PAYMENT_HOLD_MAX_MS after the reservation (a re-book
+       is a new reservation), and paying is refused once the class is about to start. */
+    if (new Date(bk.scheduledAt).getTime() - now < PAYMENT_START_CUTOFF_MS) return { ok: false, error: "too-late" };
+    const holdCeiling = new Date(bk.reservedAt).getTime() + PAYMENT_HOLD_MAX_MS;
+    if (holdCeiling <= now) return { ok: false, error: "expired" };
 
     const base = returnBaseUrl();
     if (!base) {
@@ -130,7 +138,7 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
        the bank. Amount in millimes (exact) and in TND (the existing column). */
     const amountTnd = (amountMillimes / 1000).toFixed(2);
     const orderNumber = newOrderNumber();
-    const holdExpiresAt = new Date(now + PAYMENT_HOLD_MS);
+    const holdExpiresAt = new Date(Math.min(now + PAYMENT_HOLD_MS, holdCeiling)); // H5
     let paymentId: string;
     try {
       const [row] = await db
