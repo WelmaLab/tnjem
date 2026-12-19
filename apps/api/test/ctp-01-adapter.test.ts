@@ -379,8 +379,9 @@ describe("ClicToPay · boot check and the web allow-list (P5)", () => {
     assert.deepEqual(names(prod({})), []);
   });
   test("payments on with ClicToPay selected: both credentials required, no length rule", () => {
-    assert.deepEqual(names(prod({ PAYMENTS_ENABLED: "1", PAYMENTS_PROVIDER: "clictopay" })).sort(), ["CLICTOPAY_PASSWORD", "CLICTOPAY_USERNAME"]);
-    assert.deepEqual(names(prod({ PAYMENTS_ENABLED: "1", PAYMENTS_PROVIDER: "clictopay", CLICTOPAY_USERNAME: "u", CLICTOPAY_PASSWORD: "p" })), []);
+    assert.deepEqual(names(prod({ PAYMENTS_ENABLED: "1", PAYMENTS_PROVIDER: "clictopay" })).sort(), ["CLICTOPAY_ENV", "CLICTOPAY_PASSWORD", "CLICTOPAY_USERNAME"]);
+    // Review 18 Dec · M3: …and CLICTOPAY_ENV=production, said explicitly (ctp-16).
+    assert.deepEqual(names(prod({ PAYMENTS_ENABLED: "1", PAYMENTS_PROVIDER: "clictopay", CLICTOPAY_USERNAME: "u", CLICTOPAY_PASSWORD: "p", CLICTOPAY_ENV: "production" })), []);
   });
   test("one credential without the other is refused, by name, without its value", () => {
     const found = bootSecretProblems(prod({ CLICTOPAY_USERNAME: "only-user-value" }));

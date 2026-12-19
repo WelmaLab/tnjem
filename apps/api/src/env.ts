@@ -191,6 +191,17 @@ export function bootSecretProblems(env: NodeJS.ProcessEnv = process.env): Secret
     if (!ctpUser) problems.push({ name: "CLICTOPAY_USERNAME", missing: true, message: "CLICTOPAY_USERNAME is missing" });
     if (!ctpPass) problems.push({ name: "CLICTOPAY_PASSWORD", missing: true, message: "CLICTOPAY_PASSWORD is missing" });
   }
+  /* Review 18 Dec · M3: card payments on outside development/test must point at the
+     real gateway, said explicitly. Blank meant « test »: a production API would have
+     confirmed sandbox « payments » where no money moves. */
+  if (ctpInUse && val("CLICTOPAY_ENV") !== "production") {
+    const ctpEnv = val("CLICTOPAY_ENV");
+    problems.push({
+      name: "CLICTOPAY_ENV",
+      missing: !ctpEnv,
+      message: ctpEnv ? "CLICTOPAY_ENV must be « production » when card payments are on" : "CLICTOPAY_ENV is missing (card payments are on: it must be « production »)",
+    });
+  }
   return problems;
 }
 

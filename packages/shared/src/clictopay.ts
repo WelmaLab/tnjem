@@ -68,6 +68,11 @@ export class ClicToPayConfigError extends Error {
 
 /** Reads CLICTOPAY_* (API process only). Messages name variables, never values. */
 export function clicToPayConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ClicToPayConfig {
+  /* Review 18 Dec · M3: blank means the sandbox only off production. In production it
+     must be said explicitly (the API's boot check also wants « production » there). */
+  if (!env.CLICTOPAY_ENV?.trim() && env.NODE_ENV === "production") {
+    throw new ClicToPayConfigError("CLICTOPAY_ENV must be set explicitly in production");
+  }
   const rawEnv = env.CLICTOPAY_ENV?.trim() || "test";
   if (rawEnv !== "test" && rawEnv !== "production") {
     throw new ClicToPayConfigError("CLICTOPAY_ENV must be « test » or « production »");
@@ -378,7 +383,8 @@ export class ClicToPayProvider implements PaymentProvider {
     (this.cfg.log ?? defaultLog)(level, "clictopay_call", fields);
 
     const path = this.cfg.recetteLogPath === undefined ? DEFAULT_RECETTE_LOG : this.cfg.recetteLogPath;
-    if (this.env !== "test" || !path) return;
+    // Review 18 Dec · M3: never on a production box, whatever CLICTOPAY_ENV says (raw answers, holder names).
+    if (this.env !== "test" || !path || process.env.NODE_ENV === "production") return;
     const { password: _pw, ...safeParams } = { ...params, userName: this.cfg.userName } as Record<string, string>;
     const line = JSON.stringify({
       ts: new Date().toISOString(),
