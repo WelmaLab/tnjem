@@ -276,7 +276,7 @@ async function tellRefundNeeded(row: SettleRow, classId: string | null, studentI
     await notify(db, a.id, {
       key: "paymentRefundNeeded",
       params: { classTitle, amountTnd: row.amountTnd, orderNumber: row.orderNumber ?? "" },
-      href: "/admin",
+      href: "/admin/refunds", // review 18 Dec · H4: the list where it is marked « remboursé »
     });
   }
 }

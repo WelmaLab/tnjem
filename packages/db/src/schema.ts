@@ -827,6 +827,9 @@ export const payments = pgTable("payments", {
   maskedPan: text("masked_pan"),
   refundNeeded: boolean("refund_needed").notNull().default(false),
   refundDueTnd: numeric("refund_due_tnd", { precision: 7, scale: 2 }),
+  // Review 18 Dec · H4 (0050): the admin records the refund done by hand in the portal.
+  refundDoneAt: timestamp("refund_done_at", { withTimezone: true }),
+  refundDoneBy: uuid("refund_done_by").references(() => profiles.id, { onDelete: "set null" }),
 }, (t) => ({
   bookingIdx: index("payments_booking_id_idx").on(t.bookingId),
 }));

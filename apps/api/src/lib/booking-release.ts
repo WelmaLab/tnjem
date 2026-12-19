@@ -5,7 +5,7 @@ import { db } from "../db";
 import { rotateRoomToken } from "./room-rotation";
 import { recomputeTutorStats } from "./stats";
 import { releasePromotionUse } from "./promotions"; // espace prof v2 · growth (P5)
-import { flagRefundForCancelledBooking } from "./payment-refund"; // ClicToPay
+import { flagRefundForCancelledBooking, tellAdminsRefundOwed, type RefundOwed } from "./payment-refund"; // ClicToPay
 
 /* RELEASING SOMEONE'S UPCOMING SEATS WHEN THEY DID NOT CHOOSE TO CANCEL.
 
@@ -66,6 +66,7 @@ export async function releaseBookings(
   const now = Date.now();
   const touchedTutors = new Set<string>();
   const releasedRows: ReleasableBooking[] = [];
+  const refundsOwed: RefundOwed[] = []; // review 18 Dec · H4: told to the admins after each commit
   for (const b of rows) {
     const released = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -108,7 +109,7 @@ export async function releaseBookings(
         })
         .onConflictDoNothing();
       // ClicToPay (4.6): a PAID seat released by an admin or a guardian — the whole amount is owed back.
-      if (!opts.unpaidHoldOnly) await flagRefundForCancelledBooking(tx, b.id, null);
+      if (!opts.unpaidHoldOnly) refundsOwed.push(...(await flagRefundForCancelledBooking(tx, b.id, null)));
       return true;
     });
     if (released) {
@@ -117,5 +118,6 @@ export async function releaseBookings(
     }
   }
   for (const tutorId of touchedTutors) await recomputeTutorStats(tutorId, db);
+  await tellAdminsRefundOwed(refundsOwed); // review 18 Dec · H4
   return { released: releasedRows.length, releasedRows };
 }

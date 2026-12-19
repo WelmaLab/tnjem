@@ -35,7 +35,7 @@ import { claimPromotionUse, quoteItem, releasePromotionUse } from "../lib/promot
 import { dispatchMail, mailBookingCancelled } from "../lib/booking-mail"; // espace prof v2 · pro (P7)
 import { confirmBookingSideEffects, tutorNotifyCollapse } from "../lib/booking-confirm"; // ClicToPay step 3
 import { cardPaymentsOn } from "../lib/card-payments"; // ClicToPay step 3
-import { flagRefundForCancelledBooking } from "../lib/payment-refund"; // ClicToPay step 5
+import { flagRefundForCancelledBooking, tellAdminsRefundOwed, type RefundOwed } from "../lib/payment-refund"; // ClicToPay step 5
 import { PAYMENT_HOLD_MS } from "@tnajem/shared/card-payment"; // ClicToPay step 3
 
 /* bookings — reserveSeat, cancelBooking, getStudentDashboard.
@@ -485,6 +485,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
        UPDATE's WHERE clause with RETURNING, so only ONE writer can decrement.
        Two concurrent cancels of the same booking would otherwise both pass a plain
        read and both give the seat back — freeing a seat that never existed. */
+    let refundsOwed: RefundOwed[] = []; // review 18 Dec · H4: told to the admins after commit
     const released = await db.transaction(async (tx) => {
       // The booking as it is NOW, locked until the commit (lib/payment-settle.ts locks it too).
       const [locked] = await tx.select().from(bookings).where(eq(bookings.id, bookingId.value)).for("update");
@@ -566,11 +567,12 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       // espace prof v2 · growth (P5): the promotion use this seat took goes back.
       if (locked.promotionId) await releasePromotionUse(tx, locked.promotionId);
       // ClicToPay step 5 (4.6): a PAID seat — what the rule releases is owed back, by hand.
-      await flagRefundForCancelledBooking(tx, bookingId.value, outcome.releasedTnd);
+      refundsOwed = await flagRefundForCancelledBooking(tx, bookingId.value, outcome.releasedTnd);
       return true;
     });
 
     if (!released) return { ok: true }; // already cancelled — idempotent
+    await tellAdminsRefundOwed(refundsOwed); // review 18 Dec · H4
     await spendChange(uid); // VULN-002: counts toward the day's changes (checked only when booking)
 
     if (tut?.profileId) {

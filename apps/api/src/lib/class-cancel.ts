@@ -1,5 +1,5 @@
 import { and, eq, sql as raw, bookings, cancellations, classes, notify } from "@tnajem/db";
-import { flagRefundForCancelledBooking } from "./payment-refund"; // ClicToPay
+import { flagRefundForCancelledBooking, tellAdminsRefundOwed, type RefundOwed } from "./payment-refund"; // ClicToPay
 import { cancellationOutcome } from "@tnajem/shared";
 import { paymentsEnabled } from "@tnajem/shared/payments";
 import { db } from "../db";
@@ -49,6 +49,7 @@ export async function cancelClassForEveryone(
      ledger row and no refund flag (review 18 Dec). notify() does I/O and still runs
      after the commit, from this same list. */
   const now = Date.now();
+  const refundsOwed: RefundOwed[] = []; // review 18 Dec · H4: told to the admins after commit
   const live = await db.transaction(async (tx) => {
     await tx
       .update(classes)
@@ -93,13 +94,14 @@ export async function cancelClassForEveryone(
         })
         .onConflictDoNothing();
       // ClicToPay (4.6): the student did not choose this — a paid seat is owed back in full.
-      await flagRefundForCancelledBooking(tx, b.id, null);
+      refundsOwed.push(...(await flagRefundForCancelledBooking(tx, b.id, null)));
     }
 
     await recomputeTutorStats(c.tutorId, tx);
     return live;
   });
 
+  await tellAdminsRefundOwed(refundsOwed); // review 18 Dec · H4
   for (const b of live) {
     await notify(db, b.studentId, {
       key: opts.notifyKey,

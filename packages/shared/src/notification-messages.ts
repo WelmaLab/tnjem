@@ -61,6 +61,9 @@ export type NotificationParams = {
   /* ClicToPay: a priced seat held for payment, unpaid at the end of the hold, went back. */
   seatPaymentExpired: { classTitle: string; at: string; classId?: string };
   paymentRefundNeeded: { classTitle: string; amountTnd: string; orderNumber: string };
+  /* Review 18 Dec · H4: a PAID seat was cancelled (student, tutor, platform) — what
+     the cancellation rule releases is owed back, by hand from the payment portal. */
+  paymentRefundOwed: { classTitle: string; amountTnd: string; orderNumber: string };
 };
 
 export type NotificationKey = keyof NotificationParams;
@@ -97,6 +100,7 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   paymentLateRefund: "booking_cancelled", // ClicToPay
   seatPaymentExpired: "booking_cancelled", // ClicToPay
   paymentRefundNeeded: "booking_cancelled", // ClicToPay (admins)
+  paymentRefundOwed: "booking_cancelled", // review 18 Dec · H4 (admins)
 };
 
 export type NotificationText = { title: string; body: string; sms?: string };
@@ -299,6 +303,11 @@ export const NOTIFICATION_MESSAGES = {
       body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : payée, mais la place n'a pas pu être attribuée. Rembourse "
         + f.v(p.amountTnd) + " TND depuis le portail de paiement.",
     }),
+    paymentRefundOwed: (p, f) => ({
+      title: "Remboursement à faire",
+      body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : la place payée a été annulée. Rembourse "
+        + f.v(p.amountTnd) + " TND depuis le portail de paiement, puis marque-le « remboursé » dans l'admin.",
+    }),
   },
   ar: {
     bookingConfirmed: (p, f) => ({
@@ -436,6 +445,11 @@ export const NOTIFICATION_MESSAGES = {
       title: "ترجيع فلوس لازم يتعمل",
       body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : تخلّصت أما البلاصة ما تعطاتش. رجّع "
         + f.v(p.amountTnd) + " د.ت من بوّابة الخلاص.",
+    }),
+    paymentRefundOwed: (p, f) => ({
+      title: "ترجيع فلوس لازم يتعمل",
+      body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : البلاصة المخلّصة تبطّلت. رجّع "
+        + f.v(p.amountTnd) + " د.ت من بوّابة الخلاص، وبعد علّمها « ترجّعت » في الأدمين.",
     }),
   },
 } satisfies Record<Locale, Catalog>;

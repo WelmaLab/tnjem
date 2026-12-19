@@ -8,12 +8,12 @@ import { bilingual } from "@/lib/i18n";
    current one marked in cobalt on blue50 (.adm-tab[aria-current] in globals.css).
    Each page used to show a different subset of links, in a different place, under
    different names. The labels are the short ones the pages already used. */
-const TABS = ["verifications", "accounts", "moderation", "plans", "leads", "exports"] as const; // december-sprint · B: + leads, F: + exports
+const TABS = ["verifications", "accounts", "moderation", "plans", "leads", "exports", "refunds"] as const; // december-sprint · B: + leads, F: + exports; review 18 Dec · H4: + refunds
 export type AdminTab = (typeof TABS)[number];
 
 const copy = bilingual({
-  fr: { verifications: "Vérifications", accounts: "Comptes", moderation: "Modération", plans: "Offres", leads: "Centres", exports: "Exports" },
-  ar: { verifications: "التثبّت", accounts: "الحسابات", moderation: "المراقبة", plans: "العروض", leads: "المراكز", exports: "التصدير" },
+  fr: { verifications: "Vérifications", accounts: "Comptes", moderation: "Modération", plans: "Offres", leads: "Centres", exports: "Exports", refunds: "Remboursements" },
+  ar: { verifications: "التثبّت", accounts: "الحسابات", moderation: "المراقبة", plans: "العروض", leads: "المراكز", exports: "التصدير", refunds: "الترجيع" },
 });
 
 export function AdminTabs({ current }: { current: AdminTab }) {
