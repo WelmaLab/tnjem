@@ -43,6 +43,13 @@ const copy = bilingual({
     saved: "Enregistré comme remboursé.",
     already: "Déjà marqué comme remboursé.",
     error: "Une erreur s'est produite. Réessaie.",
+    reason: "Pourquoi",
+    reasons: {
+      cancelled: "Place payée puis annulée",
+      "paid-no-seat": "Payée alors que la place n'était plus disponible",
+      "amount-mismatch": "La banque l'a dite payée, mais le montant, la devise ou la référence ne correspondent pas : vérifie dans le portail ce qui a été débité",
+    } as Record<string, string>,
+    checkPortal: "à vérifier dans le portail",
   },
   ar: {
     eyebrow: "أدمين",
@@ -66,6 +73,13 @@ const copy = bilingual({
     saved: "تسجّل اللي ترجّع.",
     already: "معلّم من قبل اللي ترجّع.",
     error: "صار مشكل. عاود.",
+    reason: "علاش",
+    reasons: {
+      cancelled: "بلاصة تخلّصت وبعد تبطّلت",
+      "paid-no-seat": "تخلّصت والبلاصة ما عادش موجودة",
+      "amount-mismatch": "البنك قال تخلّصت، أما المبلغ ولا العملة ولا المرجع موش كيف متاعنا : تثبّت في البوّابة شنوّة تنحّى",
+    } as Record<string, string>,
+    checkPortal: "تثبّت في البوّابة",
   },
 });
 
@@ -159,11 +173,14 @@ export default function AdminRefundsPage() {
                   <li key={r.paymentId} className="panel panel-pad flex flex-col gap-3" data-e2e="refund-row" data-payment={r.paymentId}>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div className="font-display text-[18px]">
-                        {c.toRefund} : <span dir="ltr">{r.refundDueTnd ?? r.amountTnd} TND</span>
+                        {c.toRefund} : {r.refundDueTnd ? <span dir="ltr">{r.refundDueTnd} TND</span> : c.checkPortal}
                       </div>
                       <span className="muted text-[13px]">{c.since} {when(r.flaggedAt)}</span>
                     </div>
                     <dl className="grid gap-1.5 text-[14px]">
+                      {r.refundReason && (
+                        <div className="flex gap-2 flex-wrap" data-e2e="refund-reason"><dt className="font-bold">{c.reason}</dt><dd>{c.reasons[r.refundReason] ?? r.refundReason}</dd></div>
+                      )}
                       <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.order}</dt><dd dir="ltr">{r.orderNumber ?? "—"}</dd></div>
                       <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.bankRef}</dt><dd dir="ltr">{r.providerRef ?? "—"}</dd></div>
                       <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.paid}</dt><dd><span dir="ltr">{r.amountTnd} TND</span>{r.paidAt ? ` · ${when(r.paidAt)}` : ""}</dd></div>

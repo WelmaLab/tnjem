@@ -830,6 +830,8 @@ export const payments = pgTable("payments", {
   // Review 18 Dec · H4 (0050): the admin records the refund done by hand in the portal.
   refundDoneAt: timestamp("refund_done_at", { withTimezone: true }),
   refundDoneBy: uuid("refund_done_by").references(() => profiles.id, { onDelete: "set null" }),
+  // Review 18 Dec · H3 (0051): cancelled | paid-no-seat | amount-mismatch.
+  refundReason: text("refund_reason"),
 }, (t) => ({
   bookingIdx: index("payments_booking_id_idx").on(t.bookingId),
 }));

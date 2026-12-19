@@ -26,7 +26,7 @@ export async function flagRefundForCancelledBooking(tx: Tx, bookingId: string, r
   const due = refundTnd === null ? raw`${payments.amountTnd}` : raw`least(${payments.amountTnd}, ${refundTnd.toFixed(2)}::numeric)`;
   const rows = await tx
     .update(payments)
-    .set({ refundNeeded: true, refundDueTnd: due, updatedAt: raw`now()` })
+    .set({ refundNeeded: true, refundDueTnd: due, refundReason: "cancelled", updatedAt: raw`now()` })
     .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "paid"), eq(payments.refundNeeded, false)))
     .returning({ paymentId: payments.id, orderNumber: payments.orderNumber, refundDueTnd: payments.refundDueTnd });
   for (const r of rows) logEvent("warn", "card_payment_refund_needed", { orderNumber: r.orderNumber, refundDueTnd: r.refundDueTnd });

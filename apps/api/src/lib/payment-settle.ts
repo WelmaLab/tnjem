@@ -112,7 +112,10 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
   if (paidPerP2(row, d)) return settlePaid(row, seen);
 
   if (d.orderStatus === 2) {
-    // The bank says paid and OUR numbers disagree. Never confirmed; loud, for a human.
+    /* The bank says paid and OUR numbers disagree. Never confirmed (P2) — but money
+       may have been taken (review 18 Dec · H3): flagged for a refund, once, with what
+       the bank says it took when that is in TND, and every admin told. The hold then
+       runs its course: the seat goes back, the flag stays on the admin list. */
     logEvent("error", "card_payment_mismatch", {
       orderNumber: row.orderNumber,
       orderId: row.providerRef,
@@ -120,7 +123,14 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
       currencyOk: d.currency === TND_CURRENCY,
       orderNumberOk: d.orderNumber === row.orderNumber,
     });
-    await db.update(payments).set(seen).where(eq(payments.id, row.id));
+    const taken = d.currency === TND_CURRENCY && d.amountMillimes !== null ? (d.amountMillimes / 1000).toFixed(2) : null;
+    const [flagged] = await db
+      .update(payments)
+      .set({ ...seen, refundNeeded: true, refundDueTnd: taken, refundReason: "amount-mismatch" })
+      .where(and(eq(payments.id, row.id), eq(payments.refundNeeded, false)))
+      .returning({ id: payments.id });
+    if (flagged) await tellMismatch(row);
+    else await db.update(payments).set(seen).where(eq(payments.id, row.id));
     return { ...none, answered: true };
   }
 
@@ -189,7 +199,7 @@ async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
           .for("update", { of: bookings })
       : [];
     const flagRefund = async (): Promise<Out> => {
-      await tx.update(payments).set({ refundNeeded: true, refundDueTnd: row.amountTnd }).where(eq(payments.id, row.id));
+      await tx.update(payments).set({ refundNeeded: true, refundDueTnd: row.amountTnd, refundReason: "paid-no-seat" }).where(eq(payments.id, row.id));
       return { moved: true, confirmed: false, refund: true, classId: bk?.classId ?? null, studentId: bk?.studentId ?? row.payerId, tutorId: null };
     };
     if (!bk) return flagRefund();
@@ -278,6 +288,26 @@ async function tellRefundNeeded(row: SettleRow, classId: string | null, studentI
       params: { classTitle, amountTnd: row.amountTnd, orderNumber: row.orderNumber ?? "" },
       href: "/admin/refunds", // review 18 Dec · H4: the list where it is marked « remboursé »
     });
+  }
+}
+
+/** Review 18 Dec · H3: every admin, once per order (the caller flagged it first). Never throws. */
+async function tellMismatch(row: SettleRow): Promise<void> {
+  try {
+    const [cls] = row.bookingId
+      ? await db.select({ title: classes.title }).from(bookings).innerJoin(classes, eq(classes.id, bookings.classId)).where(eq(bookings.id, row.bookingId))
+      : [];
+    const admins = await db.select({ id: profiles.id }).from(profiles).where(isNotNull(profiles.adminGrantedAt));
+    for (const a of admins) {
+      await notify(db, a.id, {
+        key: "paymentMismatch",
+        params: { classTitle: cls?.title ?? "—", orderNumber: row.orderNumber ?? "" },
+        href: "/admin/refunds",
+      });
+    }
+  } catch (err) {
+    // The flag is committed and the admin list shows it: a failed notification loses nothing.
+    logEvent("error", "card_payment_mismatch_notify_failed", { orderNumber: row.orderNumber, error: String(err) });
   }
 }
 

@@ -64,6 +64,9 @@ export type NotificationParams = {
   /* Review 18 Dec · H4: a PAID seat was cancelled (student, tutor, platform) — what
      the cancellation rule releases is owed back, by hand from the payment portal. */
   paymentRefundOwed: { classTitle: string; amountTnd: string; orderNumber: string };
+  /* Review 18 Dec · H3: the bank says paid, but its amount, currency or order number
+     is not ours — the seat was not confirmed; what was taken is to check and give back. */
+  paymentMismatch: { classTitle: string; orderNumber: string };
 };
 
 export type NotificationKey = keyof NotificationParams;
@@ -101,6 +104,7 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   seatPaymentExpired: "booking_cancelled", // ClicToPay
   paymentRefundNeeded: "booking_cancelled", // ClicToPay (admins)
   paymentRefundOwed: "booking_cancelled", // review 18 Dec · H4 (admins)
+  paymentMismatch: "booking_cancelled", // review 18 Dec · H3 (admins)
 };
 
 export type NotificationText = { title: string; body: string; sms?: string };
@@ -308,6 +312,11 @@ export const NOTIFICATION_MESSAGES = {
       body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : la place payée a été annulée. Rembourse "
         + f.v(p.amountTnd) + " TND depuis le portail de paiement, puis marque-le « remboursé » dans l'admin.",
     }),
+    paymentMismatch: (p, f) => ({
+      title: "Paiement à vérifier",
+      body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : la banque la dit payée, mais le montant, la devise ou la référence "
+        + "ne correspondent pas. La place n'a pas été confirmée. Vérifie la commande dans le portail de paiement et rembourse ce qui a été débité.",
+    }),
   },
   ar: {
     bookingConfirmed: (p, f) => ({
@@ -450,6 +459,11 @@ export const NOTIFICATION_MESSAGES = {
       title: "ترجيع فلوس لازم يتعمل",
       body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : البلاصة المخلّصة تبطّلت. رجّع "
         + f.v(p.amountTnd) + " د.ت من بوّابة الخلاص، وبعد علّمها « ترجّعت » في الأدمين.",
+    }),
+    paymentMismatch: (p, f) => ({
+      title: "خلاص لازم يتثبّت فيه",
+      body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : البنك يقول تخلّصت، أما المبلغ ولا العملة ولا المرجع "
+        + "موش كيف متاعنا. البلاصة ما تأكّدتش. تثبّت في الطلبية من بوّابة الخلاص ورجّع اللي تنحّى.",
     }),
   },
 } satisfies Record<Locale, Catalog>;

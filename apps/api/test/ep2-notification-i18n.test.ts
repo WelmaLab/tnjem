@@ -56,6 +56,7 @@ const SAMPLE: { [K in NotificationKey]: NotificationParams[K] } = {
   seatPaymentExpired: { classTitle: "Intégrales", at: AT }, // ClicToPay
   paymentRefundNeeded: { classTitle: "Intégrales", amountTnd: "40.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // ClicToPay
   paymentRefundOwed: { classTitle: "Intégrales", amountTnd: "24.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // review 18 Dec · H4
+  paymentMismatch: { classTitle: "Intégrales", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // review 18 Dec · H3
 };
 const KEYS = Object.keys(SAMPLE) as NotificationKey[];
 const ARABIC = /[؀-ۿ]/;

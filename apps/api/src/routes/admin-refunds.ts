@@ -34,6 +34,7 @@ export async function adminRefundRoutes(app: FastifyInstance) {
         providerRef: payments.providerRef,
         amountTnd: payments.amountTnd,
         refundDueTnd: payments.refundDueTnd,
+        refundReason: payments.refundReason, // review 18 Dec · H3
         paidAt: payments.paidAt,
         flaggedAt: payments.updatedAt,
         doneAt: payments.refundDoneAt,

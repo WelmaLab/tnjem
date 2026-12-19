@@ -12,6 +12,8 @@ export type AdminRefund = {
   providerRef: string | null;
   amountTnd: string;
   refundDueTnd: string | null;
+  /** review 18 Dec · H3: cancelled | paid-no-seat | amount-mismatch (null on rows flagged before 0051). */
+  refundReason: string | null;
   paidAt: string | null;
   flaggedAt: string;
   classTitle: string | null;
