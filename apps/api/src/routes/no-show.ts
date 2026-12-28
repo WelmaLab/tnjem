@@ -86,6 +86,9 @@ export async function noShowRoutes(app: FastifyInstance) {
         tutorName: tutors.fullName,
         reports: raw<number>`count(*)::int`,
         firstAt: raw<string>`min(${noShowReports.createdAt})`,
+        // pending-list · 3: did the tutor enter the room? null = not through Tnajem.
+        tutorJoinedAt: raw<string | null>`(select a.joined_at from class_attendance a where a.class_id = ${classes.id} and a.role = 'tutor')`,
+        studentsJoined: raw<number>`(select count(*)::int from class_attendance a where a.class_id = ${classes.id} and a.role = 'student' and a.joined_at is not null)`,
         seats: raw<number>`(select count(*)::int from bookings b where b.class_id = ${classes.id} and coalesce(b.status, 'reserved') <> 'cancelled')`,
       })
       .from(noShowReports)
@@ -95,7 +98,7 @@ export async function noShowRoutes(app: FastifyInstance) {
       .groupBy(classes.id, tutors.id)
       .orderBy(asc(raw`min(${noShowReports.createdAt})`))
       .limit(LIST_LIMIT);
-    return { ok: true, absences: rows.map((r) => ({ ...r, firstAt: new Date(r.firstAt).toISOString() })) };
+    return { ok: true, absences: rows.map((r) => ({ ...r, firstAt: new Date(r.firstAt).toISOString(), tutorJoinedAt: r.tutorJoinedAt ? new Date(r.tutorJoinedAt).toISOString() : null })) };
   });
 
   app.post("/admin/no-shows/decide", async (req) => {

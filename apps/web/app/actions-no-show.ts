@@ -8,6 +8,7 @@ import { demoFallback } from "@/lib/backend";
 export type AdminAbsence = {
   classId: string; classTitle: string; classAt: string; tutorName: string | null;
   reports: number; firstAt: string; seats: number;
+  tutorJoinedAt: string | null; studentsJoined: number;
 };
 
 export async function listAbsences(): Promise<{ ok: boolean; error?: string; absences?: AdminAbsence[] }> {

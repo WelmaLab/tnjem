@@ -26,7 +26,7 @@ import { dayLabel, priceLabel, rangeLabel, subjectOf } from "./format";
    open — the one access rule), « Ton avis » (the existing review flow, inline),
    « Réserver la prochaine » (the prof's next class, else their page) and Message.
    An upcoming class gets « Rejoindre le direct », Calendrier and « ⋯ » instead of
-   « Réserver la prochaine ». No attendance, no recording: we track neither. */
+   « Réserver la prochaine ». Attendance since pending-list · 3 (one line); no recording. */
 
 const copy = bilingual({
   fr: {
@@ -40,6 +40,8 @@ const copy = bilingual({
     join: "Rejoindre le direct",
     calendar: "Calendrier",
     calendarAria: "Ajouter au calendrier",
+    here: (m: number | null) => (m === null ? "Tu étais présent(e)." : `Tu étais présent(e), environ ${m} min.`), // pending-list · 3
+    away: "Tu es noté(e) absent(e). Une erreur ? Écris à ton prof.",
     // pending-list · 2
     noShow: "Le prof n'est pas venu",
     noShowConfirm: "Signaler que le prof n'est pas venu ?",
@@ -63,6 +65,8 @@ const copy = bilingual({
     join: "ادخل للدايركت",
     calendar: "الأجندة",
     calendarAria: "زيدها للأجندة",
+    here: (m: number | null) => (m === null ? "كنت حاضر." : `كنت حاضر، تقريب ${m} دقيقة.`),
+    away: "مسجّل غايب. فمّا غلطة ؟ ابعث للأستاذ متاعك.",
     noShow: "الأستاذ ما جاش",
     noShowConfirm: "تعلمنا اللي الأستاذ ما جاش ؟",
     noShowBody: "الفريق يتثبّت. كان يتأكّد، ما عليك والو. الأستاذ يوصلو اللي تلميذ أعلم، من غير إسمك.",
@@ -105,6 +109,7 @@ export function ClassDetailBody({
         <StatusTag row={r} />
       </div>
       <p className="ssv-row-m">{priceLabel(r.price, locale)}</p>
+      {d.attendance ? <p className="ssv-row-m" data-e2e="my-attendance">{d.attendance.present ? c.here(d.attendance.minutes) : c.away}</p> : null}
       {late ? <p className="ssv-late" data-e2e="late-note">{late}</p> : null}
 
       <div className="ssv-prof" data-e2e="detail-prof">

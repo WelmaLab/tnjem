@@ -28,7 +28,8 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "checkout",
   "class/[id]",
   "dashboard",
-  "dashboard/classes", // espace prof v2 · shell
+  "dashboard/classes",
+  "dashboard/classes/[id]", // pending-list · 3: attendance // espace prof v2 · shell
   "dashboard/materials",
   "dashboard/new-class",
   "dashboard/new-pack",

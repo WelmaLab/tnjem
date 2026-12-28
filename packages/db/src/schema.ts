@@ -706,6 +706,24 @@ export const noShowReports = pgTable("no_show_reports", {
   uq: unique("no_show_reports_class_student_uq").on(t.classId, t.studentId),
 }));
 
+/* pending-list · 3 (0054): who came, when and for how long; the tutor's correction wins. */
+export const classAttendance = pgTable("class_attendance", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+  profileId: uuid("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  role: text("role").notNull(), // student | tutor
+  joinedAt: timestamp("joined_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  seconds: integer("seconds").notNull().default(0),
+  tutorStatus: text("tutor_status"), // present | absent
+  tutorMinutes: integer("tutor_minutes"),
+  correctedAt: timestamp("corrected_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uq: unique("class_attendance_class_profile_uq").on(t.classId, t.profileId),
+  profileIdx: index("class_attendance_profile_id_idx").on(t.profileId),
+}));
+
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   subjectKind: reportSubject("subject_kind").notNull(),

@@ -10,6 +10,8 @@ import { ClassTools } from "@/components/teaching/ClassTools";
 import { UserText } from "@/components/UserText";
 import { canJoinClass, getClass, getStudentDashboard, getDashboard } from "@/app/actions";
 import { monthLabel, type ClassItem } from "@tnajem/shared";
+import { recordAttendance } from "@/app/actions-attendance"; // pending-list · 3
+import { ATTENDANCE_BEAT_MS } from "@tnajem/shared";
 import { bilingual } from "@/lib/i18n";
 import { classEndMs } from "@tnajem/shared/live"; // phase-a lane L3 (A16)
 import { isPublicJitsi } from "@tnajem/shared/live"; // live-fixes-3 · B3
@@ -31,6 +33,7 @@ const copy = bilingual({
     myClasses: "Mes cours",
     tipTitle: "Connexion lente ?",
     tip: "Coupe ta caméra une fois dans la salle : tu peux suivre en silence et écrire dans le chat. Caméra et micro se règlent dans la salle.",
+    attendanceNote: "L'heure d'entrée et la durée estimée sont notées pour la présence. Garde cette page ouverte pendant la séance.", // pending-list · 3
     tutorNote: "Tu es le prof de cette séance.",
     // phase-a lane L3 (A16)
     ended: "TERMINÉE",
@@ -48,6 +51,7 @@ const copy = bilingual({
     myClasses: "حصصي",
     tipTitle: "الأنترنت بطيء ؟",
     tip: "طفّي الكاميرا كي تدخل للقاعة : تنجم تتابع بصمت وتكتب في الدردشة. الكاميرا والميكرو يتحكم فيهم من داخل القاعة.",
+    attendanceNote: "وقت الدخول والمدّة التقريبية يتسجّلو للحضور. خلّي الصفحة هاذي محلولة وقت الحصة.",
     tutorNote: "إنت الأستاذ متاع الحصة هاذي.", // phase-a lane L6 (A18.derija-2)
     // phase-a lane L3 (A16)
     ended: "وفات",
@@ -152,6 +156,19 @@ export default function LiveLobbyPage(props: Props) {
     }
   }, [gate, params.id, router]);
 
+  /* pending-list · 3 — attendance: « Entrer » was pressed, and this page is still open. */
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    if (!entered) return;
+    const id = params.id;
+    void recordAttendance(id, "join").catch(() => {});
+    const beat = () => void recordAttendance(id, "seen").catch(() => {});
+    const timer = setInterval(beat, ATTENDANCE_BEAT_MS);
+    const onShow = () => { if (document.visibilityState === "visible") beat(); }; // back from the room, on a phone
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onShow); };
+  }, [entered, params.id]);
+
   // Loading, or bouncing an anonymous visitor to /auth.
   if (gate === undefined || gate.reason === "not-authenticated" || (gate.canJoin && cls === undefined)) {
     return (
@@ -224,7 +241,9 @@ export default function LiveLobbyPage(props: Props) {
   // The room is always resolvable (lib/live.ts) — canJoinClass returns it.
   const meetUrl = gate.meetUrl ?? cls.meet_url;
   const handleJoin = () => {
-    if (meetUrl) window.open(meetUrl, "_blank", "noopener,noreferrer");
+    if (!meetUrl) return;
+    window.open(meetUrl, "_blank", "noopener,noreferrer");
+    setEntered(true); // pending-list · 3
   };
 
   const initials = cls.tutor_name
@@ -318,6 +337,7 @@ export default function LiveLobbyPage(props: Props) {
               <Button variant="primary" onClick={handleJoin} disabled={!meetUrl}>
                 <Video /> {t.live.join}
               </Button>
+              <p className="text-on-dark-soft text-[12.5px] mt-2.5" data-e2e="attendance-note">{c.attendanceNote}</p>
               {/* student-space-v1 · G: the student's way to the prof — the pair's one conversation. */}
               {gate.role === "student" && cls.tutor_id && (
                 <MessageLink withId={cls.tutor_id} name={publicTutorName(cls.tutor_name ?? null)} className="btn msg-link-dark mt-2.5" />

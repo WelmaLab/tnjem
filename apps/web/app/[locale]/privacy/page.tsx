@@ -137,6 +137,8 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           "Page publique du prof : nom (affiché sous la forme prénom + initiale, section 4), matière, niveaux, présentation, photo, années d'expérience, établissement, liens vers tes réseaux — tout ce que tu publies toi-même et qui est visible par tout le monde.",
           "Dossier de vérification (profs uniquement) : pièce d'identité (CIN ou passeport, recto/verso), éventuellement un selfie et des diplômes ou attestations, et ta déclaration de ne pas enseigner dans un établissement public, avec sa date. Les documents d'identité sont les données les plus sensibles que nous détenons.",
           "Réservations : quelles séances tu as réservées, chez quel prof, à quelle date, et leur statut.",
+          // pending-list · 3: class_attendance (routes/attendance.ts).
+          "Présence : quand tu entres dans une séance depuis Tnajem, l'heure d'entrée et une durée estimée, que le prof peut corriger. Rien n'est enregistré de ce qui se dit ou se montre dans la salle.",
           "Messages et signalements : les messages échangés dans la conversation d'une séance, et les signalements que tu nous envoies (avec ton adresse e-mail seulement si tu choisis de la donner ; si tu es connecté, le signalement est rattaché à ton compte).",
           "Technique : ton mot de passe, si tu en as un — jamais en clair : nous n'en gardons qu'une empreinte argon2id, qui ne permet pas de le retrouver — et la date de sa dernière modification ; un cookie de session pour te garder connecté (le serveur n'en garde qu'une empreinte, jamais le jeton lui-même), les codes de connexion (stockés uniquement sous forme hachée) et des journaux techniques qui ne contiennent ni ton adresse e-mail, ni ton numéro, ni ton mot de passe.",
           // live-fixes-1 · I: the Cloudflare Web Analytics beacon the CSP now allows (next.config.mjs); details in §9.
@@ -203,6 +205,7 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         list: [
           // A23 (D1): packages/shared/src/public-profile.ts publicTutorName(), applied by the API, never in the browser.
           "Ta page publique de prof : ton prénom suivi de l'initiale de ton nom (par exemple « Sami B. »), ta matière, tes niveaux, ta bio et ta photo — visibles par tout le monde, c'est le but. Ton nom complet n'est montré ni aux élèves ni au public : seuls toi et les administrateurs de Tnajem le voient. L'adresse de ta page, que tu choisis toi-même, est publique elle aussi.",
+          "Ta présence à une séance : visible par toi, par le prof de cette séance et par l'équipe Tnajem en cas de litige.",
           "Ton prénom d'élève : visible par le prof chez qui tu as réservé, et par lui seul. Les autres élèves ne voient pas ton nom.",
           "Pour un élève mineur : son parent ou tuteur lié voit ses séances à venir et lit ses conversations.",
           "Ton numéro de téléphone : jamais affiché publiquement, jamais montré à un prof ou à un élève.",
@@ -229,7 +232,7 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           `Documents d'identité et diplômes : conservés le temps de l'examen du dossier, puis supprimés au plus tard ${ID_DOCUMENT_RETENTION_DAYS} jours après la décision — que le prof soit accepté ou refusé — ou dès la suppression du compte. Si un prof envoie un nouveau dossier, ses documents précédents sont gardés avec lui jusqu'à ${ID_DOCUMENT_RETENTION_DAYS} jours après la décision sur ce nouveau dossier. [À compléter par l'avocat : durée maximale pour un dossier qui n'a jamais reçu de décision.]`,
           "Après suppression, il ne reste qu'une trace minimale sans le document lui-même : le type de document présenté, sa date d'envoi, la décision et sa date. C'est ce qui nous permet de prouver que la vérification a bien eu lieu. [Durée de conservation de cette trace à fixer par l'avocat.]",
           `Compte et profil : conservés tant que tu utilises ton compte. Un compte inutilisé pendant ${YEARS_INACTIVE} ans est supprimé comme si tu l'avais demandé (section 3). Aucun e-mail de rappel n'est envoyé avant. [À valider par l'avocat : cette durée, et l'obligation éventuelle de prévenir.]`,
-          "Réservations et registre des annulations : conservés, et anonymisés quand le compte est supprimé. [Durée à fixer par l'avocat.]",
+          "Réservations, présence et registre des annulations : conservés, et anonymisés quand le compte est supprimé. [Durée à fixer par l'avocat.]",
           // LEGAL-REVIEW: message retention — closing a conversation (A2) deletes nothing; hidden content (A28) keeps its text.
           "Messages : conservés tant que les deux comptes existent, y compris après la fermeture de la conversation ; ceux d'un compte supprimé sont supprimés, sauf un message signalé. Un message ou un avis masqué par la modération garde son texte, que seuls les administrateurs peuvent lire. [Durée à fixer par l'avocat.]",
           /* LEGAL-REVIEW: retention of consent proof. What the code does (erasure.ts): the consent row is
@@ -345,6 +348,7 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           "الصفحة العمومية متاع الأستاذ: الاسم (يبان بالإسم الأوّل والحرف الأوّل من اللقب، شوف الفصل 4)، المادة، المستويات، التقديم، الصورة، سنوات الخبرة، المؤسسة، وروابط شبكاتك — كل شيء إنت اللي تنشرو وكل الناس تشوفو.",
           "ملف التوثيق (الأساتذة برك): وثيقة هوية (بطاقة تعريف وطنية ولا جواز سفر، وجه وظهر)، وأحيانًا صورة سيلفي وشهائد، وتصريحك إنّك ما تقرّيش في مؤسسة عمومية، مع تاريخو. وثائق الهوية هاذي أكثر معطيات حسّاسة عندنا.",
           "الحجوزات: أنهي حصص حجزت، مع أنهي أستاذ، في أنهي تاريخ، وشنوّة وضعيتها.",
+          "الحضور: كي تدخل لحصة من Tnajem، وقت الدخول ومدّة تقريبية، والأستاذ ينجّم يصلّحهم. ما نسجّلو شي من اللي يتقال ولا يتورّى في القاعة.",
           "الرسائل والتبليغات: الرسائل في محادثة الحصة، والتبليغات اللي تبعثهملنا (مع الإيميل متاعك كان تحب تعطيه برك؛ وكان إنت داخل لحسابك، التبليغ يتربط بحسابك).",
           "تقني: كلمة السرّ متاعك كان عندك وحدة — عمرها ما تتحفظ كيما هي: نحتفظو كان ببصمة argon2id ما تخلّيناش نرجعولها — وتاريخ آخر تبديل ليها؛ كوكي للجلسة باش تبقى داخل (السيرفر ما يحتفظ كان ببصمة منّو، عمرو ما يحتفظ بالرمز روحو)، كودات الدخول (محفوظين مشفّرين بـhash برك)، وسجلاّت تقنية ما فيهاش لا الإيميل متاعك، لا نمرتك، لا كلمة السرّ.",
           // live-fixes-1 · I: the Cloudflare Web Analytics beacon (next.config.mjs); details in §9.
@@ -398,6 +402,7 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         list: [
           // A23 (D1): publicTutorName(), applied by the API.
           "صفحتك العمومية كأستاذ: إسمك الأوّل والحرف الأوّل من لقبك (مثلاً « سامي ب. »)، المادة، المستويات، التقديم والصورة — يشوفها الكلّ، هذا هو الهدف. إسمك الكامل ما يتوّرى لا للتلامذة لا للعموم: ما يشوفو كان إنت والإداريين متاع Tnajem. عنوان صفحتك، اللي تختارو إنت، عمومي زادة.",
+          "حضورك في حصة: تشوفو إنت، الأستاذ متاع الحصة، وفريق Tnajem كان فمّا خلاف.",
           "إسمك الأوّل كتلميذ: يشوفو برك الأستاذ اللي حجزت عندو. التلاميذ الآخرين ما يشوفوش اسمك.",
           "للتلميذ القاصر: الوليّ المربوط بيه يشوف الحصص الجاية متاعو ويقرا محادثاتو.",
           "رقم تليفونك: عمرو ما يتعرض للعموم، وعمرو ما يتوّرى لأستاذ ولا لتلميذ.",
@@ -420,7 +425,7 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           `وثائق الهوية والشهائد: نحتافظو بيهم وقت دراسة الملفّ برك، ومن بعد يتحذفو في أجل أقصاه ${ID_DOCUMENT_RETENTION_DAYS} يوم بعد القرار — سواء الأستاذ تقبل ولا تنرفض — ولا كي يتمسح الحساب. كان الأستاذ يبعث ملف جديد، الوثائق القديمة متاعو تتحفظ معاه حتى ${ID_DOCUMENT_RETENTION_DAYS} يوم بعد القرار على الملف الجديد. [يكمّلو المحامي: المدّة القصوى لملف عمرو ما خذا قرار.]`,
           "بعد الحذف، ما يبقى كان أثر بسيط بلا الملفّ روحو: نوع الوثيقة اللي تقدّمت، تاريخ إرسالها، القرار وتاريخو. هذا اللي يخلّينا نثبّتو إلّي التوثيق صار فعلاً. [مدّة الاحتفاظ بالأثر هذا يحدّدها المحامي.]",
           `الحساب والملفّ الشخصي: نحتافظو بيهم ما دامك تستعمل حسابك. حساب ما تستعملش ${YEARS_INACTIVE} سنين يتمسح كيف ما كان طلبت إنت (الفصل 3). ما نبعثو حتى إيميل تذكير قبل. [يثبّت المحامي: المدّة هاذي، وإذا لازم نعلمو قبل.]`,
-          "الحجوزات وسجل الإلغاءات: نحتافظو بيهم، ويولّيو مجهولين كي يتمسح الحساب. [المدّة يحدّدها المحامي.]",
+          "الحجوزات والحضور وسجل الإلغاءات: نحتافظو بيهم، ويولّيو مجهولين كي يتمسح الحساب. [المدّة يحدّدها المحامي.]",
           // LEGAL-REVIEW: message retention — closing (A2) deletes nothing; hidden content (A28) keeps its text.
           "الرسائل: تتحفظ ما دام الحسابين موجودين، حتى بعد ما المحادثة تتسكّر؛ رسائل الحساب اللي يتمسح يتمسحو، كان رسالة مبلّغ عليها. الرسالة ولا التقييم اللي خبّاتو المراقبة يقعد نصّو محفوظ، وما يقراه كان الإداريين. [المدّة يحدّدها المحامي.]",
           // LEGAL-REVIEW: retention of consent proof (A27) — no period is set in the code; none is invented.

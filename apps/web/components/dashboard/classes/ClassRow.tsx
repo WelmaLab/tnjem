@@ -33,6 +33,7 @@ import "./ClassRow.css"; // december-sprint · E (D18): the toggle's 44px tap ta
 const copy = bilingual({
   fr: {
     duplicate: "Dupliquer",
+    attendance: "Présence", // pending-list · 3
     edit: "Modifier la date",
     cancel: "Annuler",
     keep: "Garder la séance",
@@ -67,6 +68,7 @@ const copy = bilingual({
   },
   ar: {
     duplicate: "انسخ",
+    attendance: "الحضور",
     edit: "بدّل الوقت",
     cancel: "ألغي",
     keep: "خلّي الحصة",
@@ -221,6 +223,9 @@ export function ClassRow({ k, onChanged, notify, autoEdit = false }: {
       <div className="mc-actions" role="group" aria-label={c.actions(k.title)}>
         {/* live-fixes-3 · A1: the way into the class — ochre from 30 min before the start. */}
         <StartSessionLink cls={k} />
+        {k.status !== "cancelled" && (k.phase === "live" || k.phase === "done") && (
+          <Link href={`/dashboard/classes/${k.id}`} className="btn btn-ghost btn-sm" data-e2e="class-attendance">{c.attendance}</Link>
+        )}
         <Link href={`/dashboard/new-class?from=${encodeURIComponent(k.id)}`} className="btn btn-ghost btn-sm" data-e2e="class-duplicate">
           <CopyIcon />
           {c.duplicate}

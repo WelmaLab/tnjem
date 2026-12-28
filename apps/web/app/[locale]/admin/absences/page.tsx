@@ -28,6 +28,7 @@ const copy = bilingual({
     empty: "Aucune absence à vérifier.",
     tutor: "Prof", reports: "Signalé par", students: (n: number, of: number) => `${n} élève${n > 1 ? "s" : ""} sur ${of}`,
     since: "Signalé le",
+    tutorIn: "Entrée du prof", never: "aucune entrée enregistrée", studentsIn: "Élèves entrés",
     confirm: "Absence confirmée", reject: "La séance a eu lieu",
     askConfirm: "Confirmer l'absence du prof ?", askConfirmBody: "La séance est annulée pour tous les élèves, personne ne doit rien, et chaque place payée est à rembourser en totalité. C'est définitif.",
     askReject: "La séance a bien eu lieu ?", askRejectBody: "Les élèves qui ont signalé l'absence sont prévenus. Rien ne change pour leurs places.",
@@ -43,6 +44,7 @@ const copy = bilingual({
     empty: "ما فمّا حتى غياب لازم تتثبّت منّو.",
     tutor: "الأستاذ", reports: "بلّغو", students: (n: number, of: number) => `${n} تلميذ من ${of}`,
     since: "تبلّغ نهار",
+    tutorIn: "دخول الأستاذ", never: "ما تسجّل حتى دخول", studentsIn: "تلامذة دخلو",
     confirm: "الغياب متأكّد", reject: "الحصة صارت",
     askConfirm: "تأكّد غياب الأستاذ ؟", askConfirmBody: "الحصة تتلغى للتلامذة الكل، حتى حد ما عليه والو، وكل بلاصة مخلّصة لازم تترجّع كاملة. القرار نهائي.",
     askReject: "الحصة صارت بالحق ؟", askRejectBody: "التلامذة اللي بلّغو يوصلهم الجواب. ما يتبدّل شي في بلايصهم.",
@@ -102,6 +104,8 @@ export default function AdminAbsencesPage() {
                   <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.tutor}</dt><dd><UserText>{r.tutorName ?? "—"}</UserText></dd></div>
                   <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.reports}</dt><dd>{c.students(r.reports, r.seats)}</dd></div>
                   <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.since}</dt><dd>{when(r.firstAt)}</dd></div>
+                  <div className="flex gap-2 flex-wrap" data-e2e="absence-tutor-in"><dt className="font-bold">{c.tutorIn}</dt><dd>{r.tutorJoinedAt ? when(r.tutorJoinedAt) : c.never}</dd></div>
+                  <div className="flex gap-2 flex-wrap"><dt className="font-bold">{c.studentsIn}</dt><dd>{r.studentsJoined}</dd></div>
                 </dl>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn btn-outline btn-sm w-auto" onClick={() => setAsk({ classId: r.classId, decision: "confirm" })} data-e2e="absence-confirm">{c.confirm}</button>

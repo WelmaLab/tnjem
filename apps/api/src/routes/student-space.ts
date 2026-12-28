@@ -1,4 +1,5 @@
 import { noShowOf } from "./no-show"; // pending-list · 2
+import { myAttendance } from "./attendance"; // pending-list · 3
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, desc, eq, gt, inArray, isNull, ne, notInArray, sql as raw, classes, profiles, reviews, tutors } from "@tnajem/db";
 import {
@@ -291,6 +292,7 @@ export async function studentSpaceRoutes(app: FastifyInstance): Promise<void> {
       review: mine[0] ? { rating: mine[0].rating, text: mine[0].text ?? null } : null,
       reviewBlock,
       nextClass,
+      attendance: row.state === "live" || row.state === "past" ? await myAttendance(uid, row.classId) : null, // pending-list · 3
       noShow: await noShowOf(uid, { classId: row.classId, startsAt: row.startsAt, endsAt: row.endsAt, held: row.state !== "cancelled" }), // pending-list · 2
     };
     return { ok: true, ...body };

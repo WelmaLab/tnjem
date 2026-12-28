@@ -34,6 +34,7 @@ export * from "./class-time";
 export * from "./time";
 export * from "./cancellation";
 export * from "./cancellation-copy"; // pending-list · 2
+export * from "./attendance"; // pending-list · 3
 /* Zero contact exchange: the allow-list and the text scanner. Both pure. */
 export * from "./public-profile";
 export * from "./contact-info";

@@ -68,8 +68,9 @@ export const CONSENT_TEXT = "Consentement du parent/tuteur pour un compte de moi
     Web Analytics, which the CSP now lets run. The version is a date the page prints, so a
     second change on the same day cannot get a new one without printing a future date; and
     a version is only ever recorded with a guardian consent, and none is given while
-    ALLOW_MINORS stays off (the adult-only pilot's default, A24). */
-export const PRIVACY_POLICY_VERSION = "2026-10-02";
+    ALLOW_MINORS stays off (the adult-only pilot's default, A24).
+    pending-list · 3: → 2026-12-28 — attendance (entry time, estimated duration). */
+export const PRIVACY_POLICY_VERSION = "2026-12-28";
 
 /** LEGAL-REVIEW: version of /terms, recorded against every account created under it
     (profiles.terms_version). Re-acceptance of a new version is not built.
