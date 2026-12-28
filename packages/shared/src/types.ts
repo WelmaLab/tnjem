@@ -285,6 +285,8 @@ export type GuardianChild = {
     month: string;
     time: string;
     tutorName: string | null;   // first name only
+    /** pending-list · 6: held for its card payment — the parent may pay it, until then. */
+    toPay?: { bookingId: string; amountTnd: string; until: string };
   }[];
 };
 

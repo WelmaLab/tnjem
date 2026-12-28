@@ -9,6 +9,7 @@ import { UserText } from "@/components/UserText";
 import { getMyChildren, getChildThreads, withdrawConsent, grantConsent } from "@/app/actions";
 import { formatInTunis, monthLabel, type GuardianChild, type MessageThreadSummary } from "@tnajem/shared";
 import { bilingual } from "@/lib/i18n";
+import { ChildPay } from "@/components/payment/ChildPay"; // pending-list · 6
 
 /* THE PARENT'S VIEW (Step 14).
 
@@ -16,7 +17,8 @@ import { bilingual } from "@/lib/i18n";
    is no compose box, no cancel button and no booking flow anywhere here: a parent
    acting AS their child would put words or money in a minor's name from an
    account the child does not control, and the audit trail would say the child did
-   it. Oversight is not impersonation.
+   it. Oversight is not impersonation. (pending-list · 6: a seat waiting for its card
+   payment can be paid from here — the parent's own money, as themselves.)
 
    The empty state carries the real weight. A parent who signs a consent form and
    then lands on a blank page concludes the account does not work — so it names
@@ -197,6 +199,7 @@ function ChildCard({ child, onChanged }: { child: GuardianChild; onChanged: () =
                 <div className="text-[13px] text-muted mt-0.5">
                   <time dateTime={u.starts_at}>{u.day} {monthLabel(u.month, locale)} · {u.time}</time> · {c.with} <UserText>{u.tutorName}</UserText>
                 </div>
+                {u.toPay && <ChildPay toPay={u.toPay} />}
               </div>
             </li>
           ))}

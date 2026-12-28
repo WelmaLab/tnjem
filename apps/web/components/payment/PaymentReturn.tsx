@@ -25,6 +25,8 @@ const copy = bilingual({
     checkingIssue: "Le paiement ne semble pas être passé. On vérifie auprès de la banque…",
     paidTitle: "Paiement reçu, ta place est confirmée",
     paidBody: "Tu vas recevoir la confirmation par SMS et par e-mail. Le lien de la séance est dans « Mes cours ».",
+    paidBodyParent: "La place de ton enfant est confirmée, et il est prévenu.", // pending-list · 6
+    parentCta: "Retour à l'espace parent",
     paidWhen: "Rendez-vous",
     paidWith: "avec",
     paidCta: "Voir mes cours",
@@ -59,6 +61,8 @@ const copy = bilingual({
     checkingIssue: "الخلاص يظهر ما تعداش. قاعدين نثبّتو مع البنك…",
     paidTitle: "الخلاص وصل، بلاصتك مأكّدة",
     paidBody: "باش يوصلك التأكيد بـ SMS و بالإيميل. رابط الحصة في « حصصي ».",
+    paidBodyParent: "بلاصة ولدك تأكّدت، ووصلو إعلام.",
+    parentCta: "ارجع لفضاء الولي",
     paidWhen: "الموعد",
     paidWith: "مع",
     paidCta: "شوف حصصي",
@@ -163,6 +167,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
     );
   }
 
+  const parent = view.kind === "answer" && view.asParent === true; // pending-list · 6
   return (
     <div className="prt-wrap" data-e2e="payment-return">
       <style dangerouslySetInnerHTML={{ __html: STYLES }} />
@@ -205,8 +210,8 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
                 </span>
               </div>
             )}
-            <p>{c.paidBody}</p>
-            <Link href="/student" className="btn btn-primary">{c.paidCta}</Link>
+            <p>{parent ? c.paidBodyParent : c.paidBody}</p>
+            <Link href={parent ? "/guardian" : "/student"} className="btn btn-primary">{parent ? c.parentCta : c.paidCta}</Link>
           </div>
         )}
 
@@ -214,7 +219,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
           <div className="prt-state" data-e2e="payment-return-refund">
             <h1>{c.refundTitle}</h1>
             <p>{c.refundBody}</p>
-            <Link href="/student" className="btn btn-primary">{c.myClasses}</Link>
+            <Link href={parent ? "/guardian" : "/student"} className="btn btn-primary">{parent ? c.parentCta : c.myClasses}</Link>
           </div>
         )}
 
@@ -222,7 +227,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
           <div className="prt-state" data-e2e="payment-return-failed">
             <h1>{c.failedTitle}</h1>
             <p>{c.failedBody}</p>
-            <Link href={view.classId ? `/checkout?class=${encodeURIComponent(view.classId)}` : "/student"} className="btn btn-primary">
+            <Link href={parent ? "/guardian" : view.classId ? `/checkout?class=${encodeURIComponent(view.classId)}` : "/student"} className="btn btn-primary">
               {c.retry}
             </Link>
           </div>
@@ -232,8 +237,8 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
           <div className="prt-state" data-e2e="payment-return-expired">
             <h1>{c.expiredTitle}</h1>
             <p>{c.expiredBody}</p>
-            <Link href={view.classId ? `/class/${encodeURIComponent(view.classId)}` : "/explore"} className="btn btn-primary">
-              {c.rebook}
+            <Link href={parent ? "/guardian" : view.classId ? `/class/${encodeURIComponent(view.classId)}` : "/explore"} className="btn btn-primary">
+              {parent ? c.parentCta : c.rebook}
             </Link>
           </div>
         )}

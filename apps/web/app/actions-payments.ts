@@ -26,6 +26,8 @@ export type CheckCardPaymentResult =
       /** The class of the caller's own order: « Réessayer » goes back to its checkout. */
       classId?: string;
       refundNeeded?: boolean;
+      /** pending-list · 6: the caller is the student's linked parent. */
+      asParent?: boolean;
       /** pending-list · 1: not a seat — what it was, and where « Réessayer » goes. */
       product?: { kind: string; title: string; retry: string };
       booking?: { classId: string; title: string; at: string; tutorName: string | null };

@@ -17,6 +17,8 @@ import {
 } from "@tnajem/shared";
 import { db } from "../db";
 import { getSession } from "../lib/session";
+import { cardPaymentsOn } from "../lib/card-payments"; // pending-list · 6
+import { logEvent } from "@tnajem/shared/observability";
 import { releaseBookings, upcomingBookingsOf } from "../lib/booking-release";
 import { threadState } from "../lib/thread-state"; // phase-a lane L1 (A2)
 import { visibleMessageBody } from "../lib/moderation-hide"; // phase-a lane L4 (A28)
@@ -42,6 +44,8 @@ import { visibleMessageBody } from "../lib/moderation-hide"; // phase-a lane L4 
    READ-ONLY, DELIBERATELY.
    ══════════════════════════════════════════════════════════════════════════════
    A guardian cannot send a message as their child, cannot book, cannot cancel.
+   (pending-list · 6: they CAN pay for a seat the child booked — their own money, from
+   their own account, recorded with them as the payer. See mayPayFor.)
    Every one of those would put words or money in a minor's name from an account
    the minor does not control, and the audit trail would say the child did it.
    Oversight is a different thing from impersonation, and the line is worth
@@ -108,6 +112,32 @@ async function childrenOf(session: { id: string; email: string | null }): Promis
   return rows.map((r) => r.minorProfileId);
 }
 
+/** pending-list · 6 — may this account PAY for that student? A linked parent whose consent
+    still stands. Paying is all it gives: booking and cancelling stay the student's. */
+export async function mayPayFor(session: { id: string; email: string | null }, studentId: string): Promise<boolean> {
+  if (!(await childrenOf(session)).includes(studentId)) return false;
+  const [live] = await db.select({ id: consents.id }).from(consents)
+    .where(and(eq(consents.minorId, studentId), eq(consents.guardianEmail, session.email ?? ""), isNull(consents.withdrawnAt))).limit(1);
+  return Boolean(live);
+}
+
+/** pending-list · 6 — a child's seat waits for its card payment: tell the linked parents.
+    Never throws: the booking is made whatever happens here. */
+export async function tellParentsToPay(studentId: string, childName: string | null, classTitle: string, until: Date): Promise<void> {
+  try {
+    const parents = await db.select({ id: profiles.id })
+      .from(guardianLinks)
+      .innerJoin(consents, and(eq(consents.id, guardianLinks.consentId), eq(consents.minorId, guardianLinks.minorProfileId), isNull(consents.withdrawnAt)))
+      .innerJoin(profiles, and(eq(profiles.id, guardianLinks.guardianProfileId), eq(profiles.email, consents.guardianEmail)))
+      .where(eq(guardianLinks.minorProfileId, studentId));
+    for (const p of parents) {
+      await notify(db, p.id, { key: "childSeatToPay", params: { who: publicDisplayName(childName), classTitle, until: until.toISOString() }, href: "/guardian", aboutProfileId: studentId, sms: true });
+    }
+  } catch (e) {
+    logEvent("error", "guardian_pay_notice_failed", { error: (e as Error).name });
+  }
+}
+
 export async function guardianRoutes(app: FastifyInstance): Promise<void> {
   /* ── GET /guardian/children ──────────────────────────────────────────────── */
   app.get("/guardian/children", async (req): Promise<GuardianChild[] | null> => {
@@ -133,6 +163,11 @@ export async function guardianRoutes(app: FastifyInstance): Promise<void> {
         title: classes.title,
         scheduledAt: classes.scheduledAt,
         tutorName: tutors.fullName,
+        // pending-list · 6: what the parent may pay
+        bookingId: bookings.id,
+        status: bookings.status,
+        dueAt: bookings.paymentDueAt,
+        price: raw<string>`coalesce(${bookings.priceTnd}, ${classes.priceTnd}, 0)::text`,
       })
       .from(bookings)
       .innerJoin(classes, eq(bookings.classId, classes.id))
@@ -188,6 +223,10 @@ export async function guardianRoutes(app: FastifyInstance): Promise<void> {
             title: u.title,
             ...classWhen(d), // Tunis time
             tutorName: publicDisplayName(u.tutorName),
+            // pending-list · 6: a seat still held for its card payment, while the hold runs and the consent stands.
+            ...(cardPaymentsOn() && u.status === "reserved" && u.dueAt && new Date(u.dueAt).getTime() > Date.now()
+              && consentRows.some((r) => r.minorId === k.id && !r.withdrawnAt)
+              ? { toPay: { bookingId: u.bookingId, amountTnd: u.price, until: new Date(u.dueAt).toISOString() } } : {}),
           };
         }),
     }));

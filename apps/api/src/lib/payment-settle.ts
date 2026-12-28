@@ -302,6 +302,10 @@ async function tellRefundNeeded(row: SettleRow, classId: string | null, studentI
   if (studentId) {
     await notify(db, studentId, { key: "paymentLateRefund", params: { classTitle, amountTnd: row.amountTnd }, href: "/student", sms: true });
   }
+  // pending-list · 6: a parent paid — the money goes back to them, so they are told too.
+  if (row.payerId && row.payerId !== studentId) {
+    await notify(db, row.payerId, { key: "paymentLateRefund", params: { classTitle, amountTnd: row.amountTnd }, href: "/guardian", sms: true });
+  }
   const admins = await db.select({ id: profiles.id }).from(profiles).where(isNotNull(profiles.adminGrantedAt));
   for (const a of admins) {
     await notify(db, a.id, {

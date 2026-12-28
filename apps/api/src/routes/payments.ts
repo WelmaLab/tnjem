@@ -5,6 +5,7 @@ import { vUuid, commissionOn, publicTutorName } from "@tnajem/shared";
 import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MAX_MS, PAYMENT_HOLD_MS, PAYMENT_START_CUTOFF_MS, newOrderNumber, orderPath, tndToMillimes, type PlanPeriod, type ProductKind } from "@tnajem/shared/card-payment";
 import { db } from "../db";
 import { getSession } from "../lib/session";
+import { mayPayFor } from "./guardian"; // pending-list · 6
 import { checkRateLimit } from "../lib/rate-limit";
 import { isUniqueViolation } from "../lib/db-errors";
 import {
@@ -47,7 +48,7 @@ const REF_RE = /^[A-Z0-9][A-Z0-9-]{0,31}$/i;
 export const CHECK_PER_USER_PER_MIN = 40;
 
 type CheckAnswer =
-  | { ok: true; status: SettleStatus | "unknown"; product?: { kind: string; title: string; retry: string }; classId?: string; refundNeeded?: true; booking?: { classId: string; title: string; at: string; tutorName: string | null } }
+  | { ok: true; status: SettleStatus | "unknown"; product?: { kind: string; title: string; retry: string }; classId?: string; asParent?: true; refundNeeded?: true; booking?: { classId: string; title: string; at: string; tutorName: string | null } }
   | { ok: false; error: string; retryAfter?: number };
 
 type StartAnswer =
@@ -93,7 +94,8 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(bookings.id, bookingId))
       .limit(1);
     // Someone else's booking is indistinguishable from none (no IDOR, no oracle).
-    if (!bk || bk.studentId !== uid) return { ok: false, error: "not-found" };
+    // pending-list · 6: or the student's linked parent, whose consent stands.
+    if (!bk || !bk.studentId || (bk.studentId !== uid && !(await mayPayFor({ id: uid, email: session.profile.email ?? null }, bk.studentId)))) return { ok: false, error: "not-found" };
     // Counted after ownership (review 18 Dec · L2): a stranger cannot use up this booking's tries.
     const perBooking = await checkRateLimit(`ctp:start:b:${bookingId}`, START_PER_BOOKING_PER_MIN, 60_000);
     if (!perBooking.ok) return { ok: false, error: "too-many-requests", retryAfter: perBooking.retryAfter };
@@ -147,6 +149,7 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
         .values({
           bookingId,
           payerId: uid,
+          beneficiaryId: bk.studentId, // pending-list · 6: the parent may be the payer
           amountTnd,
           amountMillimes,
           platformFeeTnd: commissionOn(amountMillimes / 1000).toFixed(2),
@@ -250,7 +253,15 @@ async function checkRoute(app: FastifyInstance): Promise<void> {
     if (!REF_RE.test(ref)) return unknown;
     const row = await paymentByOrderNumber(ref);
     // Not ours, or not there: the same answer, and the bank is not asked (CTP-05).
-    if (!row || row.payerId !== uid) return unknown;
+    if (!row) return unknown;
+    /* pending-list · 6: a seat may be paid by the student or by their linked parent, and one
+       bank page may serve both — either may ask about it. */
+    const [seat] = row.kind === "booking" && row.bookingId
+      ? await db.select({ studentId: bookings.studentId }).from(bookings).where(eq(bookings.id, row.bookingId)).limit(1)
+      : [];
+    const asParent = Boolean(seat?.studentId && seat.studentId !== uid);
+    if (row.payerId !== uid && seat?.studentId !== uid
+      && !(seat?.studentId && (await mayPayFor({ id: uid, email: session.profile.email ?? null }, seat.studentId)))) return unknown;
 
     const settled = row.status === "paid"
       ? { status: "paid" as const, refundNeeded: row.refundNeeded }
@@ -271,7 +282,7 @@ async function checkRoute(app: FastifyInstance): Promise<void> {
     const [own] = row.bookingId
       ? await db.select({ classId: bookings.classId }).from(bookings).where(eq(bookings.id, row.bookingId)).limit(1)
       : [];
-    const classId = own ? { classId: own.classId } : {};
+    const classId = { ...(own ? { classId: own.classId } : {}), ...(asParent ? { asParent: true as const } : {}) };
     if (settled.status !== "paid") return { ok: true, status: settled.status, ...classId };
     if (settled.refundNeeded || !row.bookingId) return { ok: true, status: "paid", refundNeeded: true, ...classId };
     const [b] = await db

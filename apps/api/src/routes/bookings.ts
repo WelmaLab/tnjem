@@ -25,6 +25,7 @@ import { publicTutorName } from "@tnajem/shared"; // phase-a lane L2 (A23)
 import { paymentsEnabled } from "@tnajem/shared/payments";
 import { db } from "../db";
 import { seatOpensClass } from "../lib/seat-access";
+import { tellParentsToPay } from "./guardian"; // pending-list · 6
 import { getSession } from "../lib/session";
 import { checkRateLimit, peekRateLimit } from "../lib/rate-limit";
 import { recomputeTutorStats } from "../lib/stats";
@@ -384,6 +385,9 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
         tutor: tut,
         student: { id: uid, fullName: session.profile.fullName },
       });
+    } else {
+      // pending-list · 6: a linked parent may pay it, while the seat is held.
+      await tellParentsToPay(uid, session.profile.fullName, cls.title, new Date(Date.now() + PAYMENT_HOLD_MS));
     }
 
     /* seats_left just moved and the storefront caches it for 60s — a class the
