@@ -91,6 +91,12 @@ jobs:
           ADMIN_EMAILS=${{ secrets.ADMIN_EMAILS }}
           OTP_CHANNEL=${{ vars.OTP_CHANNEL || secrets.OTP_CHANNEL }}
           PAYMENTS_ENABLED=${{ vars.PAYMENTS_ENABLED || secrets.PAYMENTS_ENABLED }}
+          # Card payments: read by the API only, and only while PAYMENTS_ENABLED=1. Blank until then.
+          PAYMENTS_PROVIDER=${{ vars.PAYMENTS_PROVIDER }}
+          CLICTOPAY_ENV=${{ vars.CLICTOPAY_ENV }}
+          CLICTOPAY_USERNAME=${{ secrets.CLICTOPAY_USERNAME }}
+          CLICTOPAY_PASSWORD=${{ secrets.CLICTOPAY_PASSWORD }}
+          CLICTOPAY_RETURN_BASE_URL=${{ vars.CLICTOPAY_RETURN_BASE_URL }}
           ALLOW_MINORS=${{ vars.ALLOW_MINORS || secrets.ALLOW_MINORS }}
           CENTRE_SPACE_ENABLED=${{ vars.CENTRE_SPACE_ENABLED }}
           LOG_LEVEL=${{ vars.LOG_LEVEL || secrets.LOG_LEVEL }}
