@@ -161,6 +161,8 @@ export type StudentClassDetail = {
   reviewBlock: "not-booked" | "class-not-started" | "class-not-ended" | null;
   /** « Réserver la prochaine »: this prof's next class the student holds no seat in, with a seat left. */
   nextClass: StudentNextClass | null;
+  /** pending-list · 2: « Le prof n'est pas venu » — may it be reported now, and where the report stands. */
+  noShow: { canReport: boolean; status: "open" | "confirmed" | "rejected" | null };
 };
 
 /* ── Mes profs (letter D) ─────────────────────────────────────────────────── */

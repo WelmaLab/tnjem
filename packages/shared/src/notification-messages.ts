@@ -33,6 +33,11 @@ export type NotificationParams = {
   classCancelledByTutor: { classTitle: string; at: string };
   classCancelledByPlatform: { classTitle: string; at: string };
   classMoved: { classTitle: string; at: string };
+  // pending-list · 2
+  classTutorNoShow: { classTitle: string; at: string };
+  noShowReportedTutor: { classTitle: string; at: string };
+  noShowReportedAdmin: { classTitle: string; at: string };
+  noShowRejected: { classTitle: string; at: string };
   seatFreed: { classTitle: string };
   messageNew: { classTitle: string };
   verificationApproved: { slug?: string };
@@ -86,6 +91,10 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   classCancelledByTutor: "booking_cancelled",
   classCancelledByPlatform: "booking_cancelled",
   classMoved: "class_reminder",
+  classTutorNoShow: "booking_cancelled",
+  noShowReportedTutor: "booking_cancelled",
+  noShowReportedAdmin: "booking_cancelled",
+  noShowRejected: "booking_cancelled",
   seatFreed: "booking_cancelled",
   messageNew: "message",
   verificationApproved: "verification_approved",
@@ -207,6 +216,22 @@ export const NOTIFICATION_MESSAGES = {
     classMoved: (p, f) => ({
       title: "Séance déplacée",
       body: "« " + f.v(p.classTitle) + " » est déplacée au " + f.when(p.at) + ". Si ça ne te convient pas, tu peux annuler sans frais.",
+    }),
+    classTutorNoShow: (p, f) => ({
+      title: "Le prof n'est pas venu : c'est confirmé",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") : tu ne dois rien. Si tu avais payé ta place, elle est à rembourser en totalité.",
+    }),
+    noShowReportedTutor: (p, f) => ({
+      title: "Un élève signale ton absence",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + "). L'équipe vérifie avant toute décision.",
+    }),
+    noShowReportedAdmin: (p, f) => ({
+      title: "Absence d'un prof à vérifier",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + "). À confirmer ou à refuser.",
+    }),
+    noShowRejected: (p, f) => ({
+      title: "Ton signalement a été vérifié",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") : d'après nos vérifications, la séance a eu lieu. Rien ne change pour ta place.",
     }),
     seatFreed: (p, f) => ({
       title: "Place libérée",
@@ -382,6 +407,22 @@ export const NOTIFICATION_MESSAGES = {
     classMoved: (p, f) => ({
       title: "الحصة تبدّل وقتها",
       body: "« " + f.v(p.classTitle) + " » ولّات نهار " + f.when(p.at) + ". كان الوقت ما يناسبكش، تنجّم تلغي بلاش.",
+    }),
+    classTutorNoShow: (p, f) => ({
+      title: "الأستاذ ما جاش : تأكّدنا",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") : ما عليك والو. كان خلّصت بلاصتك، المبلغ لازم يترجعلك الكل.",
+    }),
+    noShowReportedTutor: (p, f) => ({
+      title: "تلميذ يقول اللي إنت ما جيتش",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + "). الفريق يتثبّت قبل أي قرار.",
+    }),
+    noShowReportedAdmin: (p, f) => ({
+      title: "غياب أستاذ لازم نتثبّتو منّو",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + "). أكّد ولا ارفض.",
+    }),
+    noShowRejected: (p, f) => ({
+      title: "تثبّتنا من البلاغ متاعك",
+      body: "« " + f.v(p.classTitle) + " » (" + f.when(p.at) + ") : حسب التثبّت متاعنا، الحصة صارت. ما يتبدّل شي في بلاصتك.",
     }),
     seatFreed: (p, f) => ({
       title: "بلاصة تحرّرت",

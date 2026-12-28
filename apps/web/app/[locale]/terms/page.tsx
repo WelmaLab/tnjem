@@ -30,7 +30,7 @@ import { SiteShell } from "@/components/SiteShell";
 import { useLocale } from "@/components/LocaleProvider";
 import { PaymentStory } from "@/components/PaymentStory";
 import {
-  DELETION_GRACE_DAYS, MINOR_AGE_YEARS, TERMS_VERSION, THREAD_CLOSE_DAYS, formatLongDate, type PaymentAudience,
+  DELETION_GRACE_DAYS, MINOR_AGE_YEARS, NO_SHOW_REPORT_DAYS, NO_SHOW_WAIT_MINUTES, TERMS_VERSION, THREAD_CLOSE_DAYS, formatLongDate, type PaymentAudience,
 } from "@tnajem/shared";
 
 /* Describes what is implemented (Stage 5, rewritten 15 Sept 2026; Phase A, 24 Sept 2026).
@@ -165,6 +165,9 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           // A21: packages/shared/src/cancellation.ts movedAfterBooking() waives the late share.
           "Si le prof a déplacé la séance après ta réservation, rien n'est retenu, même si tu annules moins de 48 heures avant.",
           "Si le prof annule ou ne se présente pas, tu ne dois rien et la séance est reprogrammée ou annulée.",
+          // pending-list · 2: routes/no-show.ts (NO_SHOW_WAIT_MINUTES, NO_SHOW_REPORT_DAYS).
+          `Si le prof n'est pas venu, tu peux le signaler depuis « Mes cours », de ${NO_SHOW_WAIT_MINUTES} minutes après l'heure de début jusqu'à ${NO_SHOW_REPORT_DAYS} jours après la fin. Nous vérifions ; si c'est confirmé, la séance est annulée pour tous et personne ne doit rien.`,
+          "Si tu ne viens pas à une séance sans l'avoir annulée, ta place compte comme utilisée.",
           "Les annulations répétées de dernière minute (élève ou prof) peuvent entraîner une suspension du compte.",
         ],
       },
@@ -340,6 +343,8 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           "الحصة المجانية تساوي صفر: \u206640 %\u2069 من صفر تبقى صفر، حتى كان الإلغاء متأخّر.",
           "كان الأستاذ بدّل وقت الحصة بعد ما حجزت، ما يتسجّل حتى مستحق للأستاذ، حتى كان تلغي أقلّ من 48 ساعة قبل.",
           "إذا الأستاذ لغى ولا ما جاش، ما عليك والو والحصة تتبرمج من جديد ولا تتلغى.",
+          `كان الأستاذ ما جاش، تنجّم تعلمنا من « حصصي »، من ${NO_SHOW_WAIT_MINUTES} دقيقة بعد وقت البداية حتى ${NO_SHOW_REPORT_DAYS} أيّام بعد ما توفى. نتثبّتو ؛ وكان يتأكّد، الحصة تتلغى للناس الكل وحتى حد ما عليه والو.`,
+          "كان ما جيتش لحصة وما لغيتهاش، البلاصة تتحسب مستعملة.",
           "الإلغاء المتكرّر في آخر لحظة (تلميذ ولا أستاذ) ينجّم يجرّ تعليق الحساب.",
         ],
       },

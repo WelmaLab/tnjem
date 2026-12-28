@@ -86,3 +86,9 @@ export async function getStudentClass(bookingId: string): Promise<StudentClassDe
   if (demoFallback || typeof bookingId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookingId)) return { ok: false, error: "not-found" };
   return call<StudentClassDetailResult>(`/student/classes/${encodeURIComponent(bookingId)}`, undefined, "GET");
 }
+
+/** pending-list · 2: « Le prof n'est pas venu ». An admin checks before anything changes. */
+export async function reportNoShow(bookingId: string): Promise<{ ok: boolean; error?: string }> {
+  if (demoFallback) return { ok: false, error: "not-found" };
+  return call("/student/no-show", { bookingId: String(bookingId) });
+}

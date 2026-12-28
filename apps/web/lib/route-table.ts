@@ -15,11 +15,13 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "",
   "account",
   "aide", // espace prof v2 · pro (P7)
+  "admin/absences", // pending-list · 2
   "admin/accounts",
   "admin/exports", // december-sprint · F (D19)
   "admin/leads", // december-sprint · B (D13)
   "admin/moderation",
   "admin/plans",
+  "admin/refunds", // review 18 Dec · H4 — was missing, so the page answered 404
   "admin/verifications",
   "auth",
   "auth/consent",

@@ -33,6 +33,7 @@ export * from "./class-time";
 /* Africa/Tunis formatting and parsing. Pure Intl, no dependencies. */
 export * from "./time";
 export * from "./cancellation";
+export * from "./cancellation-copy"; // pending-list · 2
 /* Zero contact exchange: the allow-list and the text scanner. Both pure. */
 export * from "./public-profile";
 export * from "./contact-info";

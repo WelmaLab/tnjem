@@ -39,7 +39,9 @@ export async function cancelClassForEveryone(
     actorProfileId: string | null;
     reason: string;
     /** Which message the booked students get (@tnajem/shared/notification-messages). */
-    notifyKey: "classCancelledByTutor" | "classCancelledByPlatform";
+    notifyKey: "classCancelledByTutor" | "classCancelledByPlatform" | "classTutorNoShow";
+    /** pending-list · 2: false for a class already past — « n'aura pas lieu » and a calendar removal make no sense then. */
+    mail?: boolean;
   },
 ): Promise<number> {
   /* The live bookings come from the cancelling UPDATE itself (RETURNING), inside the
@@ -111,6 +113,6 @@ export async function cancelClassForEveryone(
   }
   /* espace prof v2 · pro (P7): every booked student by email too, each with a
      METHOD:CANCEL .ics for their own entry; the tutor only when they did it. */
-  dispatchMail("class-cancelled", () => mailClassCancelled(c.id, live.map((b) => b.id), { tutorDidIt: opts.actor === "tutor" }));
+  if (opts.mail !== false) dispatchMail("class-cancelled", () => mailClassCancelled(c.id, live.map((b) => b.id), { tutorDidIt: opts.actor === "tutor" }));
   return live.length;
 }

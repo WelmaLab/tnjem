@@ -693,6 +693,19 @@ export const guardianLinks = pgTable("guardian_links", {
    nobody can follow up is still a signal, and demanding contact details is
    another reason not to file one.
    ══════════════════════════════════════════════════════════════════════════════ */
+/* pending-list · 2 (0053): « Le prof n'est pas venu » — open | confirmed | rejected. */
+export const noShowReports = pgTable("no_show_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("open"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decidedBy: uuid("decided_by").references(() => profiles.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  uq: unique("no_show_reports_class_student_uq").on(t.classId, t.studentId),
+}));
+
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   subjectKind: reportSubject("subject_kind").notNull(),

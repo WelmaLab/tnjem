@@ -215,3 +215,22 @@ export function lateCancelRetainedTnd(input: { amountTnd: number; waived: boolea
 export function retainedShare(outcome: Pick<CancellationOutcome, "retainedTnd" | "retainedPct">): number {
   return outcome.retainedTnd > 0 ? outcome.retainedPct : 0;
 }
+
+/* ── pending-list · 2 — WHO DID NOT COME ─────────────────────────────────────────
+
+   THE STUDENT: no cancellation is possible once the class has started, so nothing is
+   released and nothing is refunded — the rule as it already ran, now said aloud.
+
+   THE TUTOR: the student owes nothing (Terms §7). They report it from « Mes cours »,
+   from NO_SHOW_WAIT_MINUTES after the start until NO_SHOW_REPORT_DAYS after the end;
+   an admin checks, and a confirmed report cancels the class for everyone — full
+   refund of every paid seat, a free first session given back. These two are delays to
+   REPORT, not money figures. */
+export const NO_SHOW_WAIT_MINUTES = 15;
+export const NO_SHOW_REPORT_DAYS = 7;
+
+/** May a no-show be reported at `now` for a class of these times? */
+export function noShowReportable(input: { startMs: number; endMs: number; now?: number }): boolean {
+  const now = input.now ?? Date.now();
+  return now >= input.startMs + NO_SHOW_WAIT_MINUTES * 60_000 && now <= input.endMs + NO_SHOW_REPORT_DAYS * 86_400_000;
+}

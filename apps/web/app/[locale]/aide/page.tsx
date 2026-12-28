@@ -8,6 +8,8 @@ import { bilingual } from "@/lib/i18n";
 import { isLocale, DEFAULT_LOCALE, type AppLocale } from "@/lib/locale";
 import { pageMetadata } from "@/lib/metadata";
 import { PRICING } from "@/lib/pricing-copy";
+import { cancellationRules } from "@tnajem/shared";
+import { paymentsEnabled } from "@tnajem/shared/payments";
 import {
   CANCEL_FREE_WINDOW_HOURS, ID_DOCUMENT_RETENTION_DAYS, LATE_CANCEL_RETAINED_PCT, supportWhatsAppHref,
   CONTACT_EMAIL, SUPPORT_HOURS, SUPPORT_WHATSAPP_MESSAGE, // december sprint · C
@@ -39,8 +41,9 @@ import { PROMO_MAX_DAYS } from "@tnajem/shared/growth-input";
      • subscriptions  up to 3 monthly offers, 1–31 sessions, confirmed by hand after a
                       payment received outside Tnajem, one month, renewed in one click (phase 5).
 
-   A server component on purpose: the whole page is in the first HTML, prerendered
-   like /privacy and /terms, and readable with no JavaScript.
+   A server component on purpose: the whole page is in the first HTML and readable with
+   no JavaScript. REQUEST-TIME since pending-list · 2: the cancellation topic says money
+   is taken or refunded only when paymentsEnabled(), a runtime switch.
    ─────────────────────────────────────────────────────────────────────────── */
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tnajem.com";
@@ -56,6 +59,12 @@ const SITE_HOST = (() => {
    no WhatsApp button and no hours, as before. */
 const waLink = (locale: AppLocale) =>
   supportWhatsAppHref(process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP, SUPPORT_WHATSAPP_MESSAGE[locale]);
+export const dynamic = "force-dynamic"; // pending-list · 2: paymentsEnabled() is read per request
+/** Replaced by the shared rule when the topic is shown (withRule). */
+const RULE = "@cancellation-rule";
+const withRule = (a: Line[], locale: AppLocale, on: boolean): Line[] =>
+  a.flatMap((l) => (l === RULE ? Object.values(cancellationRules(locale, on)) : on && PILOT_ONLY.has(l) ? [] : [l]));
+
 const PCT = Math.round(LATE_CANCEL_RETAINED_PCT * 100);
 const H = CANCEL_FREE_WINDOW_HOURS;
 const G = CANCEL_GRACE_MINUTES; // live-fixes-3 · C: the grace after booking
@@ -66,6 +75,15 @@ const frNum = (n: number) => String(n).replace(".", ",");
 /** One answer line. `code` is shown left-to-right (a link) inside either language. */
 type Line = string | { text: string; code: string };
 type Topic = { id: string; toc: string; q: string; a: Line[]; story?: boolean; after?: string; cta?: { label: string; href: string } };
+
+/** True only while payments are off: left out of the page once they are on. */
+const PAY_OFF = {
+  fr: "Paiement en ligne bientôt : pour l'instant, ton élève te paie hors Tnajem — c'est entre vous.",
+  frCancel: `Une annulation à moins de ${H} h est notée dans le registre des annulations (${PCT} % du prix de la place), mais rien n'est prélevé pendant le pilote. Une annulation dans les ${G} min qui suivent la réservation reste gratuite, sauf si la séance commence dans moins de ${GL} min.`,
+  ar: "الخلاص أونلاين قريب : للوقت هذا، التلميذ يخلّصك برّا Tnajem — هاذي بيناتكم.",
+  arCancel: `الإلغاء قبل أقل من ${H} ساعة يتسجّل في سجلّ الإلغاءات (\u2066${PCT} %\u2069 من ثمن البلاصة)، أما ما يتخصم حتى مليم في فترة التجربة. الإلغاء في الـ${G} دقيقة اللي بعد الحجز يبقى بلاش، إلّا كان الحصة تبدا في أقل من ${GL} دقيقة.`,
+};
+const PILOT_ONLY = new Set<Line>(Object.values(PAY_OFF));
 
 const meta = bilingual({
   fr: {
@@ -108,13 +126,21 @@ const copy = bilingual({
           // december sprint · C (D23): the long version of the pricing rule, both parts.
           `Tu fixes ton prix, classe par classe. ${PRICING.fr.long1}`,
           PRICING.fr.long2,
-          "Paiement en ligne bientôt : pour l'instant, ton élève te paie hors Tnajem — c'est entre vous.",
+          PAY_OFF.fr,
           // live-fixes-3 · C: except within 15 min of the booking (@tnajem/shared/cancellation).
-          `Une annulation à moins de ${H} h est notée dans le registre des annulations (${PCT} % du prix de la place), mais rien n'est prélevé pendant le pilote. Une annulation dans les ${G} min qui suivent la réservation reste gratuite, sauf si la séance commence dans moins de ${GL} min.`,
+          PAY_OFF.frCancel,
         ],
         story: true,
         after: `Les formules sont sur la page Tarifs. ${PRICING.fr.notice}`,
         cta: { label: "Voir les tarifs", href: "/tarifs" },
+      },
+      {
+        // pending-list · 2: the rule itself (@tnajem/shared/cancellation-copy), the same text as the checkout and Terms §7.
+        id: "annulation",
+        toc: "Annuler une séance",
+        q: "Annulation, absence : quelle est la règle ?",
+        a: ["Côté élève :", RULE, "Côté prof : si tu annules, chaque élève est prévenu et ne doit rien. Si un élève ne vient pas, sa place reste la sienne jusqu'à la fin de la séance."],
+        cta: { label: "Voir les conditions", href: "/terms" },
       },
       {
         id: "partage",
@@ -190,12 +216,19 @@ const copy = bilingual({
         a: [
           `إنت اللي تحدّد ثمنك، حصة بحصة. ${PRICING.ar.long1}`,
           PRICING.ar.long2,
-          "الخلاص أونلاين قريب : للوقت هذا، التلميذ يخلّصك برّا Tnajem — هاذي بيناتكم.",
-          `الإلغاء قبل أقل من ${H} ساعة يتسجّل في سجلّ الإلغاءات (\u2066${PCT} %\u2069 من ثمن البلاصة)، أما ما يتخصم حتى مليم في فترة التجربة. الإلغاء في الـ${G} دقيقة اللي بعد الحجز يبقى بلاش، إلّا كان الحصة تبدا في أقل من ${GL} دقيقة.`,
+          PAY_OFF.ar,
+          PAY_OFF.arCancel,
         ],
         story: true,
         after: `الخطط موجودة في صفحة الأسعار. ${PRICING.ar.notice}`,
         cta: { label: "شوف الأسعار", href: "/tarifs" },
+      },
+      {
+        id: "annulation",
+        toc: "إلغاء حصة",
+        q: "الإلغاء والغياب : شنيّة القاعدة ؟",
+        a: ["للتلميذ :", RULE, "للأستاذ : كان لغيت الحصة، كل تلميذ يتعلم وما عليه والو. وكان تلميذ ما جاش، بلاصتو تقعد متاعو لين توفى الحصة."],
+        cta: { label: "شوف الشروط", href: "/terms" },
       },
       {
         id: "partage",
@@ -247,6 +280,7 @@ const copy = bilingual({
 });
 
 const ICONS: Record<string, ReactNode> = {
+  annulation: <Calendar />,
   verification: <Shield />,
   paiement: <Wallet />,
   partage: <Share />,
@@ -298,6 +332,7 @@ export default async function AidePage(props: { params: Promise<{ locale: string
   const locale: AppLocale = isLocale(params.locale) ? params.locale : DEFAULT_LOCALE;
   const c = copy[locale];
   const WA_LINK = waLink(locale);
+  const on = paymentsEnabled();
 
   return (
     <SiteShell>
@@ -324,7 +359,7 @@ export default async function AidePage(props: { params: Promise<{ locale: string
                   <h2 id={`${t.id}-q`}>{t.q}</h2>
                 </div>
                 <ul className="aide-a">
-                  {t.a.map((line, i) => (
+                  {withRule(t.a, locale, on).map((line, i) => (
                     <li key={i}>
                       {typeof line === "string" ? (
                         line
@@ -336,8 +371,8 @@ export default async function AidePage(props: { params: Promise<{ locale: string
                     </li>
                   ))}
                 </ul>
-                {t.story && <PaymentStory locale={locale} audience="tutor" className="aide-story" />}
-                {t.after && <p className="aide-after">{t.after}</p>}
+                {t.story && <PaymentStory locale={locale} audience="tutor" enabled={on} className="aide-story" />}
+                {t.after && !(on && t.id === "paiement") && <p className="aide-after">{t.after}</p>}
                 {t.cta && (
                   <Link href={t.cta.href} className="aide-cta">
                     {t.cta.label} <Forward />

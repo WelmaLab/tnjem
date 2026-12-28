@@ -6,7 +6,8 @@ import { UserText } from "@/components/UserText";
 import { Verified } from "@/components/ui";
 import { Calendar, Play } from "@/components/icons";
 import { ErrorState, PageSkeleton } from "@/components/app/AppShell";
-import { getStudentClass, type StudentClassDetailResult } from "@/app/actions-student";
+import { getStudentClass, reportNoShow, type StudentClassDetailResult } from "@/app/actions-student";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import type { StudentClassDetail } from "@tnajem/shared";
 import { bilingual } from "@/lib/i18n";
 import { FicheItem } from "./FicheItem";
@@ -39,6 +40,15 @@ const copy = bilingual({
     join: "Rejoindre le direct",
     calendar: "Calendrier",
     calendarAria: "Ajouter au calendrier",
+    // pending-list · 2
+    noShow: "Le prof n'est pas venu",
+    noShowConfirm: "Signaler que le prof n'est pas venu ?",
+    noShowBody: "L'équipe vérifie. Si c'est confirmé, tu ne dois rien. Le prof est prévenu qu'un élève l'a signalé, sans ton nom.",
+    noShowSend: "Signaler",
+    noShowKeep: "Retour",
+    noShowSent: "Signalement envoyé. On vérifie et on te répond ici.",
+    noShowFailed: "Ça n'a pas marché. Réessaie dans un instant.",
+    noShowState: { open: "Absence du prof signalée : on vérifie.", confirmed: "Absence du prof confirmée : tu ne dois rien.", rejected: "Absence signalée : d'après nos vérifications, la séance a eu lieu." },
     notFound: "Cette séance n'est pas dans tes cours.",
     backToList: "Retour à mes cours",
   },
@@ -53,6 +63,14 @@ const copy = bilingual({
     join: "ادخل للدايركت",
     calendar: "الأجندة",
     calendarAria: "زيدها للأجندة",
+    noShow: "الأستاذ ما جاش",
+    noShowConfirm: "تعلمنا اللي الأستاذ ما جاش ؟",
+    noShowBody: "الفريق يتثبّت. كان يتأكّد، ما عليك والو. الأستاذ يوصلو اللي تلميذ أعلم، من غير إسمك.",
+    noShowSend: "أعلمنا",
+    noShowKeep: "ارجع",
+    noShowSent: "البلاغ تبعث. نتثبّتو ونجاوبوك هوني.",
+    noShowFailed: "ما مشاتش. عاود بعد لحظة.",
+    noShowState: { open: "غياب الأستاذ تبلّغ : قاعدين نتثبّتو.", confirmed: "غياب الأستاذ تأكّد : ما عليك والو.", rejected: "غياب تبلّغ : حسب التثبّت متاعنا، الحصة صارت." },
     notFound: "الحصة هاذي موش في حصصك.",
     backToList: "ارجع لحصصي",
   },
@@ -112,6 +130,8 @@ export function ClassDetailBody({
 
       <ReviewBox detail={d} onDone={onChanged} />
 
+      <NoShow d={d} onChanged={onChanged} onFlash={onFlash} />
+
       <div className="ssv-detail-actions">
         {ahead ? (
           <>
@@ -143,6 +163,32 @@ export function ClassDetailBody({
         )}
       </div>
     </article>
+  );
+}
+
+/* pending-list · 2: « Le prof n'est pas venu ». The API says when it may be reported. */
+function NoShow({ d, onChanged, onFlash }: { d: StudentClassDetail; onChanged: () => void; onFlash: (m: string) => void }) {
+  const { locale } = useLocale();
+  const c = copy[locale];
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (d.noShow.status) return <p className="ssv-muted" data-e2e="no-show-status" data-status={d.noShow.status}>{c.noShowState[d.noShow.status]}</p>;
+  if (!d.noShow.canReport) return null;
+  async function send() {
+    setBusy(true);
+    const r = await reportNoShow(d.row.bookingId).catch(() => null);
+    setBusy(false);
+    setOpen(false);
+    onFlash(r?.ok ? c.noShowSent : c.noShowFailed);
+    if (r?.ok) onChanged();
+  }
+  return (
+    <p>
+      <button type="button" className="linklike linklike-inline" onClick={() => setOpen(true)} data-e2e="no-show-report">{c.noShow}</button>
+      <ConfirmDialog open={open} title={c.noShowConfirm} confirmLabel={c.noShowSend} cancelLabel={c.noShowKeep} onConfirm={send} onClose={() => setOpen(false)} busy={busy} tone="primary">
+        <p>{c.noShowBody}</p>
+      </ConfirmDialog>
+    </p>
   );
 }
 

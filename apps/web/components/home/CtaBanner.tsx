@@ -25,14 +25,14 @@ const copy = bilingual({
     sub: "Des profs vérifiés, du primaire au Bac. Cours en ligne, en toute simplicité.",
     cta: "Trouve ton prof",
     online: "Cours en ligne depuis chez toi",
-    checks: ["Sans engagement", "Annulation libre jusqu'à 48h avant", "Des profs vérifiés"],
+    checks: ["Sans engagement", "Annulation gratuite jusqu'à 48 h avant", "Des profs vérifiés"],
   },
   ar: {
     title: "اختار أستاذك. الثمن يبان قبل ما تحجز.",
     sub: "أساتذة متثبّت منهم، من الابتدائي للباك. دروس أونلاين، ساهلة وبسيطة.",
     cta: "لقّي أستاذك",
     online: "دروس أونلاين من دارك",
-    checks: ["بلا التزام", "تنجّم تلغي حتى 48 ساعة قبل", "أساتذة متثبّت منهم"],
+    checks: ["بلا التزام", "إلغاء مجاني حتى 48 ساعة قبل الحصة", "أساتذة متثبّت منهم"],
   },
 });
 

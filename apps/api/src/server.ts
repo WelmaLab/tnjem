@@ -177,6 +177,7 @@ export async function buildServer(opts: { logStream?: { write(line: string): voi
   await app.register((await import("./routes/payments")).paymentRoutes); // ClicToPay: card payment of a booking (off unless PAYMENTS_ENABLED=1 + PAYMENTS_PROVIDER=clictopay)
   await app.register((await import("./routes/payment-products")).paymentProductRoutes); // pending-list · 1: fiches, monthly offers, tutor plans
   await app.register((await import("./routes/cron-payments")).cronPaymentRoutes); // ClicToPay: reconciliation job (CRON_SECRET; no-op while payments are off)
+  await app.register((await import("./routes/no-show")).noShowRoutes); // pending-list · 2
   await app.register((await import("./routes/admin-refunds")).adminRefundRoutes); // review 18 Dec · H4: refunds owed, « remboursé »
 
   app.get("/health", async (req) => {

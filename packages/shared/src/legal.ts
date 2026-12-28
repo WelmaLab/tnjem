@@ -76,7 +76,7 @@ export const PRIVACY_POLICY_VERSION = "2026-10-02";
     phase-a lane L6 (A19): 2026-09-15 → 2026-09-24, same reason as above.
     espace prof v2 · auth (phase 2): 2026-09-24 → 2026-10-01 — §3 signs in with a password or a code.
     live-fixes-3 · C: 2026-10-01 → 2026-10-04 — §5/§7 a cancellation within 15 min of booking is free. */
-export const TERMS_VERSION = "2026-10-04";
+export const TERMS_VERSION = "2026-12-28"; // pending-list · 2: §7 says what happens when someone does not come
 
 /** Consents are recorded against the privacy policy they were given under. */
 export const CONSENT_POLICY_VERSION = PRIVACY_POLICY_VERSION;

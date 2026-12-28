@@ -19,7 +19,7 @@ import { publicTutorName } from "@tnajem/shared"; // live-fixes-3 · E
 import { useRef } from "react"; // live-fixes-3 · G
 // ClicToPay step 6: the card checkout, only when the server page says payments are on.
 import { startCardPayment } from "@/app/actions-payments";
-import { CGV_ACCEPTANCE } from "@tnajem/shared";
+import { CGV_ACCEPTANCE, cancellationRules } from "@tnajem/shared";
 import { PAYMENT_HOLD_MINUTES } from "@tnajem/shared/card-payment";
 
 
@@ -62,10 +62,6 @@ const copy = bilingual({
     next1: "Ta place est bloquée tout de suite.",
     next2: "Le lien de la séance apparaît dans « Mes cours ».",
     next3: "Tu te connectes à l'heure — c'est tout.",
-    cancelRule:
-      "Annulation gratuite jusqu'à 48h avant le cours, depuis « Mes cours », et toujours dans les 15 min qui suivent ta réservation (sauf à moins de 15 min du début). " // live-fixes-3 · C
-      + "Plus tard, tu peux encore annuler — 40 % de la place est alors noté comme "
-      + "retenu pour le prof, et rien n'est prélevé pendant le pilote.",
 
     confirm: "Confirmer ma place",
     confirming: "On réserve ta place…",
@@ -114,9 +110,6 @@ const copy = bilingual({
     cardNext1: (m: number) => `Ta place est bloquée ${m} minutes, le temps de payer.`,
     cardNext2: "Tu paies sur la page sécurisée de la banque.",
     cardNext3: "Paiement reçu : ta place est confirmée par SMS et e-mail, et le lien de la séance apparaît dans « Mes cours ».",
-    cardCancelRule:
-      "Annulation gratuite jusqu'à 48h avant le cours, depuis « Mes cours », et toujours dans les 15 min qui suivent ta réservation (sauf à moins de 15 min du début) : tu es remboursé(e) en totalité. "
-      + "Plus tard, tu peux encore annuler — 40 % de la place est alors retenu pour le prof et le reste t'est remboursé.",
     cgvRead: "Lire les conditions",
     payCta: "Payer par carte",
     paying: "On ouvre la page de paiement…",
@@ -145,10 +138,6 @@ const copy = bilingual({
     next1: "بلاصتك تتحجز في الحين.",
     next2: "رابط الحصة يبان في « حصصي ».",
     next3: "تدخل في الوقت — وهذا الكل.",
-    cancelRule:
-      "الإلغاء مجاني حتى 48 ساعة قبل الحصة، من « حصصي »، وديما في الـ15 دقيقة اللي بعد الحجز (إلّا كان الحصة تبدا في أقل من 15 دقيقة). " // live-fixes-3 · C
-      + "من بعد تنجّم برك تلغي — وقتها \u206640 %\u2069 من البلاصة يتسجّل كمستحق "
-      + "للأستاذ، وما يتخصم حتى مليم في فترة التجربة.",
 
     confirm: "أكّد مكاني",
     confirming: "قاعدين نحجزو بلاصتك…",
@@ -195,9 +184,6 @@ const copy = bilingual({
     cardNext1: (m: number) => `بلاصتك تتحجزلك ${m} دقيقة، الوقت باش تخلّص.`,
     cardNext2: "تخلّص في الصفحة المؤمّنة متاع البنك.",
     cardNext3: "كيف يوصل الخلاص : بلاصتك تتأكّد بـ SMS وإيميل، ورابط الحصة يبان في « حصصي ».",
-    cardCancelRule:
-      "الإلغاء مجاني حتى 48 ساعة قبل الحصة، من « حصصي »، وديما في الـ15 دقيقة اللي بعد الحجز (إلّا كان الحصة تبدا في أقل من 15 دقيقة) : المبلغ يترجعلك الكل. "
-      + "من بعد تنجّم برك تلغي — وقتها \u206640 %\u2069 من البلاصة يتخلّى للأستاذ والباقي يترجعلك.",
     cgvRead: "اقرا الشروط",
     payCta: "خلّص بالكارطة",
     paying: "قاعدين نحلّو صفحة الخلاص…",
@@ -669,7 +655,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
       {/* The one rule that actually binds: 48h free, 40% retained after */}
       <div className="ck-cancel">
         <Calendar />
-        <span>{cardMode ? c.cardCancelRule : c.cancelRule}</span>
+        <span data-e2e="checkout-cancel-rule">{Object.values(cancellationRules(locale, cardMode)).join(" ")}</span>
       </div>
       {/* live-fixes-3 · C: inside 48 h, said before confirming (a client island; nothing for a seat that costs nothing). */}
       {!closed && !soldOut && <LateCancelNote startsAt={cls.starts_at} priceTnd={coveredHint ? 0 : quote.finalTnd} locale={locale} className="lcn-ck" />}
