@@ -130,6 +130,8 @@ export const RESERVED_SLUGS: readonly string[] = [
   "pour-les-centres",
   /* ClicToPay: /paiement/retour, where the bank sends the browser back (404 while payments are off). */
   "paiement",
+  /* pending-list · 9: the centre space, /espace-centre (404 while CENTRE_SPACE_ENABLED is off). */
+  "espace-centre",
   /* Brand names, not routes. "tnajem" would let a tutor impersonate the
      platform at tnajem.com/tnajem; "9arini" is the name we renamed away from and
      is reserved so nobody squats it. */

@@ -48,6 +48,7 @@ import {
   verificationDocs, verificationTraces,
   tutorFollows, notificationPrefs, followDigests, // espace prof v2 · growth (P4)
   studentSubscriptions, // espace prof v2 · growth (P5)
+  centreMembers, // pending-list · 9
 } from "./schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -256,6 +257,8 @@ export async function eraseAccount(
 
     await tx.delete(guardianLinks).where(or(eq(guardianLinks.guardianProfileId, profileId), eq(guardianLinks.minorProfileId, profileId)));
     await tx.delete(consents).where(eq(consents.minorId, profileId));
+    // pending-list · 9: a place in a centre, and every invitation sent to this address.
+    await tx.delete(centreMembers).where(or(eq(centreMembers.profileId, profileId), ...(p.email ? [sql`lower(${centreMembers.email}) = lower(${p.email})`] : [])));
     await tx.delete(sessions).where(eq(sessions.profileId, profileId));
     /* espace prof v2 · growth (P4): whom this account followed, who followed its
        page, and its e-mail switches — personal data with nothing to keep. */

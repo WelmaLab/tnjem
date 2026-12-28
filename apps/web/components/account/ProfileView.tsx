@@ -8,6 +8,7 @@ import { displayName, formatPhone, initialsOfName, type Me } from "@tnajem/share
 import { bilingual } from "@/lib/i18n";
 import { ProfileMoiTab, type MoiInitial } from "./ProfileMoiTab";
 import { StudentNotificationsTab } from "./StudentNotificationsTab";
+import { CentreLink } from "@/components/centre-space/CentreLink"; // pending-list · 9
 import { AccountSecurityTab } from "./AccountSecurityTab";
 import { PROFILE_TABS, type ProfileTab } from "./profile-tabs";
 
@@ -146,6 +147,7 @@ export function ProfileView({ initialTab }: { initialTab: ProfileTab }) {
 
   return (
     <AppPage title={me && !student ? c.titleGuardian : c.title} width="narrow">
+      <CentreLink />
       {body}
     </AppPage>
   );

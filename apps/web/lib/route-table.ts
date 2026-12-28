@@ -17,6 +17,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "aide", // espace prof v2 · pro (P7)
   "admin/absences", // pending-list · 2
   "admin/accounts",
+  "admin/centres", // pending-list · 9 (404 while CENTRE_SPACE_ENABLED is off)
   "admin/counters", // pending-list · 4
   "admin/exports", // december-sprint · F (D19)
   "admin/leads", // december-sprint · B (D13)
@@ -44,6 +45,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "dashboard/students", // espace prof v2 · shell
   "dashboard/subscriptions", // espace prof v2 · growth (P5)
   "email/unsubscribe", // espace prof v2 · growth (P4, C5)
+  "espace-centre", // pending-list · 9 (404 while CENTRE_SPACE_ENABLED is off)
   "explore",
   "guardian",
   "guardian/threads/[id]",

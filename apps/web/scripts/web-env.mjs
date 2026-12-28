@@ -25,6 +25,7 @@ export const WEB_ENV_KEYS = Object.freeze([
   "HOSTNAME",
   "API_URL", //              lib/api.ts and every route handler — the only backend it knows
   "ALLOW_MINORS", //         packages/shared/src/age.ts (signup copy, consent layout)
+  "CENTRE_SPACE_ENABLED", // packages/shared/src/centre-space.ts
   "OTP_CHANNEL", //          packages/shared/src/auth-core.ts::otpChannel (sign-in copy)
   "PAYMENTS_ENABLED", //     packages/shared/src/payments.ts::paymentsEnabled (tarifs, storefront)
   "TNAJEM_DEMO", //          preflight.mjs REFUSES it in production — so it must reach the check

@@ -117,12 +117,13 @@ test.describe("security: a cancelled booking closes the conversation for sending
 });
 
 test.describe("security: guardian consent is checked for every account that may be a minor", () => {
-  test("an account with no age on file needs consent to book, whatever its role", async () => {
+  test("an account with no age on file cannot book, whatever its role", async () => {
     const { klass } = await verifiedTutorWithClass();
     // /signup/prof asks no age: a tutor-role account with an unknown birth year.
     const unknownAge = await seedProfile({ role: "tutor", birthYear: null });
     const res = await api("/bookings", await mintSession(unknownAge.id), { classId: klass.id });
-    expect(res).toMatchObject({ ok: false, error: "needs-consent" });
+    // pending-list · 5: stricter since the 13-year floor — with no known age, not even a parent's consent opens it.
+    expect(res).toMatchObject({ ok: false, error: "too-young" });
     const [n] = await sql<{ n: number }[]>`select count(*)::int n from bookings where student_id = ${unknownAge.id}`;
     expect(n.n).toBe(0);
   });

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Link } from "@/components/Link";
+import { AdminCentresLink } from "@/components/centre-space/CentreLink"; // pending-list · 9
 import { AdminTabs } from "@/components/admin/AdminTabs";
 import { Spinner } from "@/components/ui";
 import { useLocale } from "@/components/LocaleProvider";
@@ -149,6 +150,7 @@ export default function AdminLeadsPage() {
           {!checking && admin && (
             <>
               <div className="flex flex-wrap items-center justify-end gap-3 mb-4">
+                <AdminCentresLink />
                 {/* A plain download link: the route handler forwards the session to the API. */}
                 <a href="/api/admin/centre-leads-csv" className="btn btn-outline btn-sm w-auto" download data-e2e="leads-csv">
                   {c.csv}

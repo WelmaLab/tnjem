@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, bookings, classes, packs, payments, tutors } from "@tnajem/db";
 import { db } from "../db";
+import { centreMaterialIds } from "./centre-access"; // pending-list · 9
 import { PAYING_SEAT, SEAT_OPENS_CLASS } from "./seat-access";
 
 /* WHO MAY OPEN A MATERIAL — THE ONE RULE (student-space-v1 · pages, contract C6).
@@ -27,6 +28,8 @@ import { PAYING_SEAT, SEAT_OPENS_CLASS } from "./seat-access";
      paying    the same, on seats that are NOT free: a priced seat (once card payments are
                on, a paid one: lib/seat-access.ts) or one covered by a monthly subscription
      private   the tutor alone
+     (centre)  a fiche its teacher shared with a centre: that centre's members, while its pack
+               runs and the centre space is on (lib/centre-access.ts), whatever the visibility
      (paid)    a fiche the student bought by card: its file, whatever the visibility
 
    Cancelled bookings do not count — giving up the seat gives up the materials with
@@ -51,6 +54,8 @@ export type MaterialAccessContext = {
   liveClassKeys: ReadonlySet<string>;
   /** pending-list · 1: files of the fiches this student paid for. */
   boughtMaterialIds?: ReadonlySet<string>;
+  /** pending-list · 9: shared with a centre this account belongs to. */
+  centreMaterialIds?: ReadonlySet<string>;
   /** …and the tutors they come from. */
   boughtTutorIds?: ReadonlySet<string>;
   /** The tutors of those classes. */
@@ -67,6 +72,7 @@ export function canReadWith(m: MaterialAccessRow, ctx: MaterialAccessContext): b
   if (!ctx.uid) return false;
   if (ctx.ownTutorIds.has(m.tutorId)) return true; // the owner, whatever the visibility
   if (m.id && ctx.boughtMaterialIds?.has(m.id)) return true; // paid for: whatever the visibility became since
+  if (m.id && ctx.centreMaterialIds?.has(m.id)) return true;
   if (m.visibility === "paying") return Boolean(m.classId ? ctx.payingClassKeys?.has(`${m.tutorId}:${m.classId}`) : ctx.payingTutorIds?.has(m.tutorId));
   if (m.visibility !== "students") return false; // private
   return m.classId ? ctx.liveClassKeys.has(`${m.tutorId}:${m.classId}`) : ctx.liveTutorIds.has(m.tutorId);
@@ -80,7 +86,7 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
   if (tutorIds && tutorIds.length === 0) return empty;
   const scope = tutorIds ? [...new Set(tutorIds)] : null;
 
-  const [own, live, bought] = await Promise.all([
+  const [own, live, bought, centre] = await Promise.all([
     db
       .select({ id: tutors.id })
       .from(tutors)
@@ -99,6 +105,7 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
       )
       .limit(2000),
     boughtMaterialIds(uid, scope),
+    centreMaterialIds(uid, scope),
   ]);
   const paying = live.filter((r) => r.paying);
   return {
@@ -109,6 +116,7 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
     liveClassKeys: new Set(live.map((r) => `${r.tutorId}:${r.classId}`)),
     liveTutorIds: new Set(live.map((r) => r.tutorId)),
     boughtMaterialIds: new Set(bought.map((r) => r.id)),
+    centreMaterialIds: new Set(centre),
     boughtTutorIds: new Set(bought.map((r) => r.tutorId)),
   };
 }

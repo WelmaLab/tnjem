@@ -38,7 +38,8 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
    only because all three happened to run with the same cwd. */
 import { localStore, objectStore, storageBase, storageKey, type ObjectStore } from "./storage";
 export { storageBase };
-import { otpCodes, profiles, rateLimits, sessions, subscriptions, tutors, verificationDocs, verificationTraces } from "./schema";
+import { CENTRE_INVITE_DAYS } from "@tnajem/shared"; // pending-list · 9
+import { centreMembers, otpCodes, profiles, rateLimits, sessions, subscriptions, tutors, verificationDocs, verificationTraces } from "./schema";
 
 /** The ID-document window. The value lives in @tnajem/shared/legal (LEGAL-REVIEW). */
 export const RETENTION_DAYS = ID_DOCUMENT_RETENTION_DAYS;
@@ -314,6 +315,12 @@ export async function purgeExpiredAuthRows(
   // Stale fixed-window rows: self-healing (reset on next hit) but a key never hit
   // again lingers, so sweep it here on the same daily schedule. Indexed on reset_at.
   const r = await db.delete(rateLimits).where(lt(rateLimits.resetAt, now));
+  /* pending-list · 9: the address of someone a centre invited, who never accepted (or who
+     left), is not kept past the life of an invitation. */
+  await db.delete(centreMembers).where(and(
+    inArray(centreMembers.status, ["invited", "declined", "removed"]),
+    lt(sql`coalesce(${centreMembers.answeredAt}, ${centreMembers.invitedAt})`, sql`now() - ${CENTRE_INVITE_DAYS} * interval '1 day'`),
+  ));
 
   const res: AuthPurgeResult = {
     dryRun: false,

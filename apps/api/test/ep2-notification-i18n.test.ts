@@ -61,6 +61,7 @@ const SAMPLE: { [K in NotificationKey]: NotificationParams[K] } = {
   paymentRefundNeeded: { classTitle: "Intégrales", amountTnd: "40.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // ClicToPay
   // pending-list · 1
   childSeatToPay: { who: "Amine", classTitle: "Intégrales", until: AT }, // pending-list · 6
+  centreInvite: { centreName: "Centre El Amal", role: "teacher" }, // pending-list · 9
   orderPaidPack: { itemTitle: "Résumé Intégrales" },
   orderPaidMonthly: { itemTitle: "4 séances", until: "2026-10-08T17:00:00.000Z" },
   orderPaidPlan: { itemTitle: "Essentiel", until: "2026-10-08T17:00:00.000Z" },

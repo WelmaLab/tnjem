@@ -51,6 +51,7 @@ export * from "./thread-state";
 export * from "./support-contact";
 /* december-sprint · S: the centre packs and their switches. Pure constants. */
 export * from "./centres";
+export * from "./centre-space"; // pending-list · 9
 // end phase-a lane L1
 // phase-a lane L2 — birth month + year, isAdult, the ALLOW_MINORS switch (A24). Pure.
 export * from "./age";

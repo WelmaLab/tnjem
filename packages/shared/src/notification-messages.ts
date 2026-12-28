@@ -74,6 +74,7 @@ export type NotificationParams = {
   paymentMismatch: { classTitle: string; orderNumber: string };
   /* pending-list · 1: a card order for a fiche, a monthly offer or a tutor's plan. */
   childSeatToPay: Who & { classTitle: string; until: string }; // pending-list · 6 (to a linked parent)
+  centreInvite: { centreName: string; role: string }; // pending-list · 9
   orderPaidPack: { itemTitle: string };
   orderPaidMonthly: { itemTitle: string; until: string };
   orderPaidPlan: { itemTitle: string; until: string };
@@ -123,6 +124,7 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   paymentRefundOwed: "booking_cancelled", // review 18 Dec · H4 (admins)
   paymentMismatch: "booking_cancelled", // review 18 Dec · H3 (admins)
   childSeatToPay: "new_booking", // pending-list · 6
+  centreInvite: "new_follower", // pending-list · 9
   orderPaidPack: "booking_confirmed", // pending-list · 1
   orderPaidMonthly: "subscription_confirmed",
   orderPaidPlan: "subscription_confirmed",
@@ -338,6 +340,10 @@ export const NOTIFICATION_MESSAGES = {
         + f.v(p.amountTnd) + " TND te seront remboursés en totalité.",
       sms: "Tnajem : ton paiement pour « " + f.v(p.classTitle) + " » est arrivé trop tard, la place n'était plus libre. Il te sera remboursé en totalité.",
     }),
+    centreInvite: (p, f) => ({
+      title: "Une invitation d'un centre",
+      body: "« " + f.v(p.centreName) + " » t'invite " + (p.role === "teacher" ? "comme prof" : p.role === "manager" ? "comme responsable" : "comme élève") + ". Ouvre l'invitation pour accepter ou refuser.",
+    }),
     childSeatToPay: (p, f) => ({
       title: "Une séance à payer",
       body: f.who(p, "Ton enfant") + " a réservé « " + f.v(p.classTitle) + " ». Tu peux la payer depuis ton espace parent, avant le " + f.when(p.until) + ". Après, la place est libérée.",
@@ -531,6 +537,10 @@ export const NOTIFICATION_MESSAGES = {
       body: "الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل بعد ما وفى وقت الحجز، والبلاصة ما عادش فارغة. المبلغ ("
         + f.v(p.amountTnd) + " د.ت) باش يترجعلك الكل.",
       sms: "Tnajem : الخلاص متاعك على « " + f.v(p.classTitle) + " » وصل متأخّر والبلاصة ما عادش فارغة. المبلغ باش يترجعلك الكل.",
+    }),
+    centreInvite: (p, f) => ({
+      title: "دعوة من مركز",
+      body: "« " + f.v(p.centreName) + " » يدعيك " + (p.role === "teacher" ? "كأستاذ" : p.role === "manager" ? "كمسؤول" : "كتلميذ") + ". حل الدعوة باش تقبل ولا ترفض.",
     }),
     childSeatToPay: (p, f) => ({
       title: "حصة لازم تتخلّص",

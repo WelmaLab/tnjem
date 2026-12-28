@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { getDashboard, getMe, getOnboardingState } from "@/app/actions";
+import { CentreLink } from "@/components/centre-space/CentreLink"; // pending-list · 9
 import { AppPage, ErrorState, PageSkeleton } from "@/components/app/AppShell";
 import type { DashboardData, Me, OnboardingState } from "@tnajem/shared";
 import { bilingual } from "@/lib/i18n";
@@ -123,7 +124,7 @@ export function SettingsView({ initialTab }: { initialTab: SettingsTab }) {
         ) : !data ? (
           <PageSkeleton rows={3} />
         ) : tab === "compte" ? (
-          <CompteTab data={data} />
+          <><CentreLink /><CompteTab data={data} /></>
         ) : tab === "vitrine" ? (
           <VitrineTab data={data} onChanged={load} />
         ) : tab === "notifications" ? (

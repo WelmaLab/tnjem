@@ -108,6 +108,7 @@ export default defineConfig({
            minor-journey specs seed minors who book. So the suite runs with minors
            ON; the default-off gate is proven by apps/api/test/a24-adult-pilot.test.ts. */
         ALLOW_MINORS: "1",
+        CENTRE_SPACE_ENABLED: "1", // pending-list · 9: tested on here; :3212 has it off
       },
     },
     {
@@ -151,6 +152,7 @@ export default defineConfig({
            exercising the minor + guardian flows, so the web server runs with it
            on; lane L2 sets the API side of the same switch. */
         ALLOW_MINORS: "1",
+        CENTRE_SPACE_ENABLED: "1", // pending-list · 9: tested on here; :3212 has it off
       },
     },
     /* Phase A+ (P4): the SAME build, a second web process with ALLOW_MINORS UNSET.
@@ -180,6 +182,7 @@ export default defineConfig({
         /* profs-v2 · D: pinned unset like the socials, so the « Voir la démo » button stays
            hidden on /pour-les-profs whatever the developer's .env holds (lib/prof-demo.ts). */
         NEXT_PUBLIC_PROF_DEMO_URL: "",
+        CENTRE_SPACE_ENABLED: "", // pending-list · 9
         ALLOW_MINORS: "", // blank beats .env, as with MAIL_* above
       },
     },

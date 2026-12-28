@@ -14,10 +14,12 @@ const ROUTES: { url: string; field: string; base: Record<string, unknown> }[] = 
   { url: "/profile/student", field: "subjects", base: { fullName: "x" } },
   { url: "/tutors", field: "levels", base: {} },
   { url: "/centre-leads", field: "levels", base: {} }, // december-sprint · B (D13)
+  { url: "/centre/00000000-0000-4000-8000-000000000000/invite", field: "emails", base: { role: "student" } }, // pending-list · 9
 ];
 
 let app: App;
-before(async () => { app = await startApp(); });
+before(async () => {
+  process.env.CENTRE_SPACE_ENABLED = "1"; app = await startApp(); });
 after(async () => { await stopApp(app); });
 
 describe("a huge array of bad elements stays cheap", () => {

@@ -724,6 +724,44 @@ export const classAttendance = pgTable("class_attendance", {
   profileIdx: index("class_attendance_profile_id_idx").on(t.profileId),
 }));
 
+/* pending-list · 9 — the centre space (0056). profile_id is empty until the person accepts. */
+export const centres = pgTable("centres", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  city: text("city").notNull(),
+  packCode: text("pack_code"), // stage | fondateur | academie
+  packFrom: timestamp("pack_from", { withTimezone: true }),
+  packUntil: timestamp("pack_until", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const centreMembers = pgTable("centre_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  centreId: uuid("centre_id").notNull().references(() => centres.id, { onDelete: "cascade" }),
+  role: text("role").notNull(), // manager | teacher | student
+  email: text("email").notNull(),
+  profileId: uuid("profile_id").references(() => profiles.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("invited"), // invited | active | declined | removed
+  invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+}, (t) => ({
+  uq: unique("centre_members_uq").on(t.centreId, t.email, t.role),
+  profileIdx: index("centre_members_profile_id_idx").on(t.profileId),
+  emailIdx: index("centre_members_email_idx").on(t.email),
+}));
+export const centreClasses = pgTable("centre_classes", {
+  classId: uuid("class_id").primaryKey().references(() => classes.id, { onDelete: "cascade" }),
+  centreId: uuid("centre_id").notNull().references(() => centres.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ centreIdx: index("centre_classes_centre_id_idx").on(t.centreId) }));
+export const centreMaterials = pgTable("centre_materials", {
+  centreId: uuid("centre_id").notNull().references(() => centres.id, { onDelete: "cascade" }),
+  materialId: uuid("material_id").notNull().references(() => materials.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  pk: primaryKey({ name: "centre_materials_pk", columns: [t.centreId, t.materialId] }),
+  materialIdx: index("centre_materials_material_id_idx").on(t.materialId),
+}));
+
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   subjectKind: reportSubject("subject_kind").notNull(),
