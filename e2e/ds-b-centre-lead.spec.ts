@@ -24,7 +24,7 @@ test.afterAll(async () => {
 
 test("a centre asks for a demo from a WhatsApp link: stored with utm_source=whatsapp, in the admin CSV", async ({ page, browser }) => {
   await page.goto("/fr/pour-les-centres?utm_source=whatsapp&utm_campaign=decembre");
-  await expect(page.locator("h1")).toHaveText("Votre stage de décembre, aussi en ligne. Prêt en 72 heures.");
+  await expect(page.locator("h1")).toHaveText("Les cours de votre centre, aussi en ligne. Prêts en 72 heures.");
 
   // The hero's main action is the anchor to the form.
   await page.locator("[data-e2e=centres-demo]").click();
@@ -51,12 +51,18 @@ test("a centre asks for a demo from a WhatsApp link: stored with utm_source=what
   await form.getByLabel("Nombre de profs").fill("12");
   await form.getByRole("checkbox", { name: "Bac" }).check();
   await form.getByRole("checkbox", { name: "Collège" }).check();
-  await form.getByLabel("Message (facultatif)").fill("Stage de décembre pour le Bac.");
+  // pending-list · 8: « Demander ce pack » writes the pack at the top of the message.
+  const message = form.getByLabel("Message (facultatif)");
+  await message.fill("Stage de décembre pour le Bac.");
+  await page.locator("[data-pack=stage] [data-e2e=centres-pack-ask]").click();
+  await page.locator("[data-pack=academie] [data-e2e=centres-pack-ask]").click();
+  await expect(message).toHaveValue("Pack demandé : Académie\nStage de décembre pour le Bac.");
   // No control inside another: the level chips are labels around their own checkbox.
   await expect(form.locator("label input + input, button button, a button, button a")).toHaveCount(0);
   await page.locator("[data-e2e=centre-lead-submit]").click();
 
-  await expect(page.locator("[data-e2e=centre-lead-success]")).toHaveText("Merci, on vous contacte sous 24 heures.");
+  await expect(page.locator("[data-e2e=centre-lead-success]")).toContainText("Merci, on vous contacte sous 24 heures.");
+  await expect(page.locator("[data-e2e=centre-lead-phone-sent]")).toHaveText("+216 98 123 456");
 
   const rows = await sql<{ utm_source: string | null; utm_campaign: string | null; levels: string[]; locale: string; page: string; status: string; phone: string }[]>`
     select utm_source, utm_campaign, levels, locale, page, status, phone from centre_leads where centre_name = ${CENTRE}`;

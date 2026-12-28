@@ -6,6 +6,7 @@ import { IconCheck } from "@/components/landing/landing-icons";
 import { submitCentreLead, type CentreLeadForm as Payload } from "@/app/actions-centres";
 import type { AppLocale } from "@/lib/locale";
 import { formCopy, PAGE_PATH } from "./centres-copy";
+import { PACK_EVENT } from "./PackAsk"; // pending-list · 8
 import { attributionFrom, STORE_KEY, type Attribution } from "./attribution";
 
 /* december-sprint · B (D13) — the centre lead form. Client component, posting through
@@ -60,6 +61,18 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
   useEffect(() => {
     if (done) successRef.current?.focus();
   }, [done]);
+
+  /* pending-list · 8: « Demander ce pack » — the pack goes in the message, where the centre
+     sees it, and so to the admin list and the e-mail. Choosing another replaces the line. */
+  useEffect(() => {
+    const first = c.packLine("").trimEnd();
+    const onPack = (e: Event) => {
+      const line = c.packLine((e as CustomEvent<string>).detail);
+      setValues((v) => ({ ...v, message: [line, ...v.message.split("\n").filter((l) => l && !l.startsWith(first))].join("\n").slice(0, LIM.message) }));
+    };
+    window.addEventListener(PACK_EVENT, onPack);
+    return () => window.removeEventListener(PACK_EVENT, onPack);
+  }, [c]);
 
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => {
     setValues((v) => ({ ...v, [k]: e.target.value }));
@@ -139,7 +152,7 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
         <span className="ce-success-ic" aria-hidden="true">
           <IconCheck />
         </span>
-        {c.success}
+        <span>{c.success}<span className="ce-success-phone">{c.successPhone} <bdi dir="ltr" data-e2e="centre-lead-phone-sent">{values.phone.trim()}</bdi></span></span>
       </div>
     );
   }
@@ -149,14 +162,15 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
   return (
     <form className="ce-form" onSubmit={onSubmit} noValidate data-e2e="centre-lead-form" aria-labelledby="ce-form-title">
       <h2 id="ce-form-title" className="web-h2 ce-h2">{c.title}</h2>
+      <p className="ce-required">{c.required}</p>
       <div className="ce-form-row">
-        <Field label={c.name} error={errors.name}>
+        <Field label={`${c.name} *`} error={errors.name}>
           <span className="inp">
             <input ref={(el) => { refs.current.name = el; }} name="name" autoComplete="name" required aria-required="true"
               maxLength={LIM.name} value={values.name} onChange={set("name")} data-e2e="lead-name" />
           </span>
         </Field>
-        <Field label={c.centreName} error={errors.centreName}>
+        <Field label={`${c.centreName} *`} error={errors.centreName}>
           <span className="inp">
             <input ref={(el) => { refs.current.centreName = el; }} name="centreName" autoComplete="organization" required aria-required="true"
               maxLength={LIM.centreName} value={values.centreName} onChange={set("centreName")} data-e2e="lead-centre" />
@@ -164,13 +178,13 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
         </Field>
       </div>
       <div className="ce-form-row">
-        <Field label={c.city} error={errors.city}>
+        <Field label={`${c.city} *`} error={errors.city}>
           <span className="inp">
             <input ref={(el) => { refs.current.city = el; }} name="city" autoComplete="address-level2" required aria-required="true"
               maxLength={LIM.city} value={values.city} onChange={set("city")} data-e2e="lead-city" />
           </span>
         </Field>
-        <Field label={c.phone} error={errors.phone}>
+        <Field label={`${c.phone} *`} error={errors.phone}>
           <span className="inp">
             <input ref={(el) => { refs.current.phone = el; }} name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr"
               required aria-required="true" maxLength={LIM.phoneMax + 8} value={values.phone} onChange={set("phone")} data-e2e="lead-phone" />
@@ -178,7 +192,7 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
         </Field>
       </div>
       <div className="ce-form-row">
-        <Field label={c.teachers} error={errors.teachersCount}>
+        <Field label={`${c.teachers} (${c.optional})`} error={errors.teachersCount}>
           <span className="inp">
             <input ref={(el) => { refs.current.teachersCount = el; }} name="teachersCount" type="number" inputMode="numeric"
               min={1} max={LIM.teachersMax} step={1} value={values.teachers} onChange={set("teachers")} data-e2e="lead-teachers" />
@@ -194,7 +208,7 @@ export function CentreLeadForm({ locale }: { locale: AppLocale }) {
         tabIndex={errors.levels ? -1 : undefined}
         data-e2e="lead-levels"
       >
-        <legend className="field-label">{c.levels}</legend>
+        <legend className="field-label">{`${c.levels} (${c.optional})`}</legend>
         <div className="ce-level-list">
           {LEVEL_CODES.map((code) => (
             <label key={code} className="ce-level">

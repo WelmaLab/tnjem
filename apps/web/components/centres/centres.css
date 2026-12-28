@@ -63,6 +63,11 @@ html[dir=rtl] .ce-pack-name{font-family:var(--fa)}
 .ce-pack-cap{align-self:flex-start}
 /* A price is a figure: the figure face, tabular — never a monospace face. */
 .ce-pack-price{font-family:var(--fn);font-variant-numeric:tabular-nums;font-size:22px;font-weight:800;color:var(--blue700)}
+/* pending-list · 8 */
+.ce-packs-lead{margin-block-start:8px;max-width:68ch;color:var(--ink2);line-height:1.6}
+.ce-pack-ask{align-self:flex-start;margin-block-start:auto}
+.ce-required{font-size:14px;color:var(--ink2);margin:0}
+.ce-success-phone{display:block;font-size:14px;font-weight:500;margin-block-start:4px}
 .ce-onrequest{margin-block-start:14px;font-weight:700;color:var(--ink2)}
 
 /* ── the form and the contact aside ─────────────────────────────────────────── */

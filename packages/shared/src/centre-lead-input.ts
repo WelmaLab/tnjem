@@ -29,7 +29,9 @@ export const centreLeadInputSchema = z.object({
     /* december-sprint · B (QA): a total-length cap BEFORE the regex, so a long run of
        spaces cannot pass the digit count. */
     .max(L.phoneMax + 8, "invalid-phone")
-    .regex(/^\+?[0-9 ]+$/, "invalid-phone")
+    // pending-list · 8: « 98-123-456 », « 98.123.456 », « (+216) 98 123 456 » are how people write a number.
+    .transform((v) => v.replace(/[-./()]+/g, " ").replace(/\s+/g, " ").trim())
+    .refine((v) => /^\+?[0-9 ]+$/.test(v), "invalid-phone")
     .refine((v) => {
       const d = v.replace(/\D/g, "").length;
       return d >= L.phoneMin && d <= L.phoneMax;

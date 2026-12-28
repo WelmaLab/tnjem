@@ -20,7 +20,7 @@ export interface CentrePack {
 }
 
 export const CENTRE_PACKS: readonly CentrePack[] = [
-  { code: "stage", name: { fr: "Stage en ligne", ar: "ستاج أونلاين" }, priceTndHt: 350, maxCentres: null },
+  { code: "stage", name: { fr: "Stage en ligne", ar: "دروس مراجعة أونلاين" }, priceTndHt: 350, maxCentres: null },
   { code: "fondateur", name: { fr: "Centre Fondateur", ar: "مركز مؤسّس" }, priceTndHt: 790, maxCentres: 10 },
   { code: "academie", name: { fr: "Académie", ar: "أكاديمية" }, priceTndHt: 1490, maxCentres: null },
 ];

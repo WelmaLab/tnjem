@@ -17,7 +17,7 @@ import { attributionFrom } from "../apps/web/components/centres/attribution";
 
 const COPY = {
   fr: {
-    h1: "Votre stage de décembre, aussi en ligne. Prêt en 72 heures.",
+    h1: "Les cours de votre centre, aussi en ligne. Prêts en 72 heures.",
     lead: "Tnajem met en ligne les cours de votre centre : une page par prof, votre planning et les réservations. Vous gardez vos élèves, vos prix et vos profs.",
     demo: "Demander une démo de 10 minutes",
     know: "Pendant le pilote, les élèves doivent avoir 18 ans ou plus. Cela couvre les classes de Bac et les adultes.",
@@ -25,7 +25,7 @@ const COPY = {
     nav: "Pour les centres",
   },
   ar: {
-    h1: "ستاج ديسمبر متاعك، أونلاين زادة. حاضر في 72 ساعة.",
+    h1: "دروس المركز متاعك، أونلاين زادة. حاضرة في 72 ساعة.",
     lead: "تنجّم تحضّرلك فضاء أونلاين باسم المركز: صفحة لكل أستاذ، البرنامج والحجز. تلامذتك، أسوامك وأساتذتك يقعدوا عندك.",
     demo: "اطلب ديمو في 10 دقايق",
     know: "في فترة التجربة، لازم التلامذة يكون عمرهم 18 سنة ولا أكثر. هذا يشمل أقسام الباك والكبار.",

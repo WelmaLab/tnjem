@@ -23,14 +23,14 @@ const copy = bilingual({
     indepTitle: "Prof indépendant",
     indepText: "Crée ta page, publie tes séances et gagne en visibilité.",
     centreTitle: "Centre de soutien / Organisation",
-    centreText: "Mets les cours de ton centre en ligne pour le stage de décembre, prêts en 72 heures.",
+    centreText: "Mets les cours de ton centre en ligne, prêts en 72 heures.",
   },
   ar: {
     title: "تقرّي وحدك ولا في مركز ؟",
     indepTitle: "أستاذ مستقل",
     indepText: "اعمل صفحتك، انشر حصصك، وولّي ظاهر أكثر.",
     centreTitle: "مركز دعم / مؤسسة",
-    centreText: "حطّ دروس مركزك أونلاين لستاج ديسمبر، حاضرين في 72 ساعة.",
+    centreText: "حطّ دروس مركزك أونلاين، حاضرين في 72 ساعة.",
   },
 });
 

@@ -11,6 +11,7 @@ import {
   IconWallet,
 } from "@/components/landing/landing-icons";
 import { pageCopy } from "./centres-copy";
+import { PackAsk } from "./PackAsk"; // pending-list · 8
 import { centrePoints, packsView, type PointIcon } from "./centres-offer";
 import "@/components/landing/kit.css";
 import "./centres.css";
@@ -76,12 +77,14 @@ export function CentresPacks({ locale }: { locale: AppLocale }) {
     <section className="ce-sec ce-band" aria-labelledby="ce-packs-title" data-e2e="centres-packs">
       <div className="container">
         <h2 id="ce-packs-title" className="web-h2 ce-h2">{c.packsTitle}</h2>
+        <p className="ce-packs-lead">{c.packsLead}</p>
         <ul className="ce-packs">
           {packs.map((p) => (
             <li key={p.code} className="ce-pack" data-pack={p.code}>
               <h3 className="ce-pack-name">{p.name}</h3>
               {p.cap && <Tag className="ce-pack-cap">{p.cap}</Tag>}
               {p.price && <p className="ce-pack-price" data-e2e="centres-pack-price">{p.price}</p>}
+              <PackAsk name={p.name} label={c.packAsk} />
             </li>
           ))}
         </ul>
