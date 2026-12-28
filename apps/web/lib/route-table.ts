@@ -17,6 +17,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "aide", // espace prof v2 · pro (P7)
   "admin/absences", // pending-list · 2
   "admin/accounts",
+  "admin/counters", // pending-list · 4
   "admin/exports", // december-sprint · F (D19)
   "admin/leads", // december-sprint · B (D13)
   "admin/moderation",
@@ -37,6 +38,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "dashboard/plan", // espace prof v2 · shell
   "dashboard/promotions", // espace prof v2 · growth (P5)
   "dashboard/settings", // espace prof v2 · shell (phase 6)
+  "dashboard/stats", // pending-list · 4
   "dashboard/storefront", // espace prof v2 · shell
   "dashboard/storefront/preview", // espace prof v2 · shell
   "dashboard/students", // espace prof v2 · shell

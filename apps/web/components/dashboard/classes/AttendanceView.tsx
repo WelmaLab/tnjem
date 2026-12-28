@@ -146,5 +146,5 @@ const CSS = `
   .att-edit{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
   .att-toggle{display:flex;gap:6px}
   .att-min{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
-  .att-min .input{width:76px;min-height:44px}
+  .att-min .input{width:76px;min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--paper);padding-inline:10px;font:inherit}
 `;

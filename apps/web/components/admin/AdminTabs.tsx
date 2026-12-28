@@ -8,12 +8,12 @@ import { bilingual } from "@/lib/i18n";
    current one marked in cobalt on blue50 (.adm-tab[aria-current] in globals.css).
    Each page used to show a different subset of links, in a different place, under
    different names. The labels are the short ones the pages already used. */
-const TABS = ["verifications", "accounts", "moderation", "plans", "leads", "exports", "refunds", "absences"] as const; // december-sprint · B: + leads, F: + exports; review 18 Dec · H4: + refunds
+const TABS = ["verifications", "accounts", "moderation", "plans", "leads", "exports", "refunds", "absences", "counters"] as const; // december-sprint · B: + leads, F: + exports; review 18 Dec · H4: + refunds
 export type AdminTab = (typeof TABS)[number];
 
 const copy = bilingual({
-  fr: { verifications: "Vérifications", accounts: "Comptes", moderation: "Modération", plans: "Offres", leads: "Centres", exports: "Exports", refunds: "Remboursements", absences: "Absences" },
-  ar: { verifications: "التثبّت", accounts: "الحسابات", moderation: "المراقبة", plans: "العروض", leads: "المراكز", exports: "التصدير", refunds: "الترجيع", absences: "الغياب" },
+  fr: { verifications: "Vérifications", accounts: "Comptes", moderation: "Modération", plans: "Offres", leads: "Centres", exports: "Exports", refunds: "Remboursements", absences: "Absences", counters: "Compteurs" },
+  ar: { verifications: "التثبّت", accounts: "الحسابات", moderation: "المراقبة", plans: "العروض", leads: "المراكز", exports: "التصدير", refunds: "الترجيع", absences: "الغياب", counters: "الأرقام" },
 });
 
 export function AdminTabs({ current }: { current: AdminTab }) {
