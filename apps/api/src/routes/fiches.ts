@@ -4,6 +4,7 @@ import { and, desc, eq, isNull, sql as raw, classes, materials, packs, payments,
 import {
   isUuid, mergeFiches, vOptionalText, vPrice, vText, vUuid,
   type FicheClassOption, type MyFiches,
+  FICHE_VISIBILITIES,
 } from "@tnajem/shared";
 import { db } from "../db";
 import { getSession, type Session } from "../lib/session";
@@ -38,7 +39,7 @@ const packPatch = z.object({
 const materialPatch = z.object({
   title: z.string(),
   description: z.string().nullable().optional(),
-  visibility: z.enum(["public", "students", "private"]),
+  visibility: z.enum(FICHE_VISIBILITIES),
   classId: z.string().nullable().optional(),
 });
 

@@ -34,6 +34,7 @@ const copy = bilingual({
     open: "Ouvrir",
     watch: "Voir la vidéo",
     forStudents: "Réservé aux élèves inscrits",
+    forPaying: "Réservé aux élèves payants", // pending-list · 7
   },
   ar: {
     title: "وثائق وفيديوهات",
@@ -41,6 +42,7 @@ const copy = bilingual({
     open: "حلّ",
     watch: "شوف الفيديو",
     forStudents: "محجوز للتلامذة المسجّلين",
+    forPaying: "محجوز للتلامذة اللي بالخلاص",
   },
 });
 
@@ -88,10 +90,10 @@ export function MaterialsPanel({ slug }: { slug: string }) {
                 <UserText as="p" className="text-[13px] text-muted leading-[1.6] mt-0.5">{m.description}</UserText>
               )}
               <div className="text-[12px] text-muted mt-1 flex items-center gap-1.5 flex-wrap">
-                {m.visibility === "students" && <span>{c.forStudents}</span>}
+                {(m.visibility === "students" || m.visibility === "paying") && <span>{m.visibility === "paying" ? c.forPaying : c.forStudents}</span>}
                 {m.kind === "file" && m.sizeBytes && (
                   <>
-                    {m.visibility === "students" && <span aria-hidden="true">·</span>}
+                    {(m.visibility === "students" || m.visibility === "paying") && <span aria-hidden="true">·</span>}
                     <span>{sizeLabel(m.sizeBytes)}</span>
                   </>
                 )}

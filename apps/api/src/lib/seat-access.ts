@@ -1,4 +1,4 @@
-import { sql as raw, bookings } from "@tnajem/db";
+import { sql as raw, bookings, classes } from "@tnajem/db";
 
 /* WHAT A SEAT GIVES (review 18 Dec).
 
@@ -22,6 +22,11 @@ export function awaitingCardPayment(b: SeatRow): boolean {
 export function seatOpensClass(b: SeatRow | null | undefined): boolean {
   return Boolean(b && b.status !== "cancelled" && !awaitingCardPayment(b));
 }
+
+/** pending-list · 7 — a seat that is not free: it has a price, or a monthly subscription
+    covers it. Read it with SEAT_OPENS_CLASS (joined to `classes`). */
+export const PAYING_SEAT = raw<boolean>`(not coalesce(${bookings.isFree}, false)
+  and (${bookings.subscriptionId} is not null or coalesce(${bookings.priceTnd}, ${classes.priceTnd}, 0) > 0))`;
 
 /** seatOpensClass() as a WHERE condition on `bookings`. */
 export const SEAT_OPENS_CLASS = raw`(coalesce(${bookings.status}, 'reserved') <> 'cancelled'

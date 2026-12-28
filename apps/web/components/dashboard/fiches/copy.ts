@@ -63,6 +63,8 @@ export const fichesCopy = bilingual({
     visStudents: "Tous mes élèves",
     visThisClass: "Élèves de cette séance",
     visPrivate: "Moi seulement",
+    visPaying: "Élèves payants", // pending-list · 7
+    visPayingHelp: "Les élèves qui ont une place payante, ou couverte par leur abonnement. Une place gratuite ne suffit pas. Rattaché à une séance : seulement pour cette séance.",
     visHelp: "Par défaut, seuls tes élèves inscrits y ont accès. Rattaché à une séance : seulement les élèves inscrits à cette séance.",
     submit: "Ajouter",
     submitting: "Envoi…",
@@ -149,6 +151,8 @@ export const fichesCopy = bilingual({
     visStudents: "تلامذتي الكل",
     visThisClass: "تلامذة الحصة هاذي",
     visPrivate: "أنا برك",
+    visPaying: "تلامذة بالخلاص",
+    visPayingHelp: "التلامذة اللي عندهم بلاصة بالخلاص، ولا مغطّية بالاشتراك متاعهم. البلاصة البلاش ما تكفيش. كان تربطو بحصة: للحصة هاذيكا برك.",
     visHelp: "بالافتراض، تلامذتك المسجّلين برك يوصلولو. كان تربطو بحصة: كان التلامذة اللي حاجزين في الحصة هاذي.",
     submit: "زيد",
     submitting: "قاعد يبعث…",

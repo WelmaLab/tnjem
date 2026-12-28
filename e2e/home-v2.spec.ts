@@ -44,7 +44,7 @@ for (const locale of LOCALES) {
       }
       await expect(page.locator("#etapes")).toHaveCount(1);
       await expect(page.locator("footer")).toBeVisible();
-      await expect(page.locator("[data-e2e=pilot-tag]")).toHaveCount(0); // ALLOW_MINORS=1 here; pilot-tag.spec covers the other server
+      await expect(page.locator("[data-e2e=pilot-tag]")).toHaveAttribute("data-adults-only", "false"); // ALLOW_MINORS=1 here (pending-list · 5: the 13+ words); pilot-tag.spec covers the other server
 
       // No horizontal page scroll, top to bottom (the chip row scrolls inside itself).
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

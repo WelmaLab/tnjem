@@ -17,7 +17,10 @@
 
    mergeFiches() is the one place that pairs them, used by GET /fiches/mine. */
 
-export type FicheVisibility = "public" | "students" | "private";
+export type FicheVisibility = "public" | "students" | "private" | "paying";
+/** The choices, in the order the forms show them. `paying` (pending-list · 7): students with a
+    seat that costs something, or covered by their monthly subscription; never a free seat. */
+export const FICHE_VISIBILITIES = ["students", "paying", "public", "private"] as const satisfies readonly FicheVisibility[];
 
 export type TutorFiche = {
   /** "pack:<id>" or "material:<id>" — stable across reloads, unique in the list. */

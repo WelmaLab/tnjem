@@ -52,7 +52,7 @@ export const materialKind = pgEnum("material_kind", ["file", "youtube"]);
    middle one, not "public": a tutor uploading a worksheet is far more likely to
    mean "for my students" than "for the internet", and the safe default is the one
    that cannot surprise them. */
-export const materialVisibility = pgEnum("material_visibility", ["public", "students", "private"]);
+export const materialVisibility = pgEnum("material_visibility", ["public", "students", "private", "paying"]); // paying: pending-list · 7 (0055)
 export const takedownStatus = pgEnum("takedown_status", ["open", "upheld", "rejected"]);
 /* PHOTO MODERATION (Step 13). A face on a public page that children browse is
    reviewed before anyone but its owner can see it. "pending" is the only state a

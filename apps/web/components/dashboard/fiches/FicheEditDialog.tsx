@@ -4,7 +4,7 @@ import { useLocale } from "@/components/LocaleProvider";
 import { Field } from "@/components/ui";
 import { Select } from "@/components/app/Select";
 import { updateMaterial, updatePack } from "@/app/actions-pages";
-import { formatNumericDate, tunisClock, type FicheClassOption, type FicheVisibility, type TutorFiche } from "@tnajem/shared";
+import { FICHE_VISIBILITIES, formatNumericDate, tunisClock, type FicheClassOption, type FicheVisibility, type TutorFiche } from "@tnajem/shared";
 import { fichesCopy, ficheError } from "./copy";
 
 /* live-fixes-1 · B — « Modifier la fiche ». A native <dialog> (focus trapped, Escape
@@ -16,7 +16,7 @@ import { fichesCopy, ficheError } from "./copy";
    The API checks everything again (POST /packs/:id/update, /materials/:id/update):
    the same validators and contact rule as on creation, and ownership. */
 
-const VIS: FicheVisibility[] = ["students", "public", "private"];
+const VIS = FICHE_VISIBILITIES;
 
 export function classOptionLabel(k: FicheClassOption): string {
   return `${k.title} · ${formatNumericDate(k.startsAt)} · ${tunisClock(k.startsAt)}`;
@@ -171,10 +171,11 @@ export function FicheEditDialog({
               {VIS.map((v) => (
                 <label key={v} className="nc-chip" data-value={v}>
                   <input type="radio" name={`${uid}-vis`} value={v} checked={vis === v} onChange={() => setVis(v)} className="sr-only" />
-                  {v === "public" ? c.visPublic : v === "private" ? c.visPrivate : classId ? c.visThisClass : c.visStudents}
+                  {v === "public" ? c.visPublic : v === "private" ? c.visPrivate : v === "paying" ? c.visPaying : classId ? c.visThisClass : c.visStudents}
                 </label>
               ))}
             </div>
+            {vis === "paying" && <div className="help">{c.visPayingHelp}</div>}
           </fieldset>
         )}
         {err && <p role="alert" className="help text-rose font-semibold" data-e2e="fiche-edit-error">{err}</p>}

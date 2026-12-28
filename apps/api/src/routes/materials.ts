@@ -16,6 +16,7 @@ import {
   isValidEmail,
   normalizeEmail,
   type MaterialItem,
+  FICHE_VISIBILITIES, type FicheVisibility,
 } from "@tnajem/shared";
 import { db } from "../db";
 import { getSession } from "../lib/session";
@@ -199,7 +200,7 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
     if (!description.ok) return { ok: false, error: description.error };
 
     const visibility = fields.get("visibility") ?? "students";
-    if (!["public", "students", "private"].includes(visibility)) {
+    if (!(FICHE_VISIBILITIES as readonly string[]).includes(visibility)) {
       return { ok: false, error: "invalid-visibility" };
     }
 
@@ -246,7 +247,7 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
           tutorId: mine.id,
           classId,
           kind: "youtube",
-          visibility: visibility as "public" | "students" | "private",
+          visibility: visibility as FicheVisibility,
           title: title.value,
           description: description.value,
           youtubeId,
@@ -271,7 +272,7 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
         tutorId: mine.id,
         classId,
         kind: "file",
-        visibility: visibility as "public" | "students" | "private",
+        visibility: visibility as FicheVisibility,
         title: title.value,
         description: description.value,
         // The object key itself: POSIX separators, always.

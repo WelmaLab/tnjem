@@ -297,7 +297,7 @@ export type GuardianChild = {
 export type MaterialItem = {
   id: string;
   kind: "file" | "youtube";
-  visibility: "public" | "students" | "private";
+  visibility: "public" | "students" | "private" | "paying";
   title: string;
   description?: string;
   classId?: string;

@@ -110,7 +110,7 @@ export async function studentBookings(uid: string, now = Date.now(), access?: Ma
   const classIds = [...new Set(rows.map((r) => r.classId))];
   const ctx = access ?? (await materialAccessContext(uid));
   const mrows = await db
-    .select({ classId: materials.classId, tutorId: materials.tutorId, visibility: materials.visibility, removedAt: materials.removedAt })
+    .select({ id: materials.id, classId: materials.classId, tutorId: materials.tutorId, visibility: materials.visibility, removedAt: materials.removedAt })
     .from(materials)
     .where(and(inArray(materials.classId, classIds), isNull(materials.removedAt)))
     .limit(MAX_MATERIALS);

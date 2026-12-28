@@ -1,6 +1,7 @@
 import { and, eq, sql as raw, bookings, classes, tutors, notify } from "@tnajem/db";
 import { publicTutorName } from "@tnajem/shared";
 import { db } from "../db";
+import { PAYING_SEAT } from "./seat-access"; // pending-list · 7
 
 /* « NOUVELLE FICHE POUR TA SÉANCE » — student-space-v1 · E.
 
@@ -28,7 +29,7 @@ export async function notifyFicheAdded(m: { classId: string | null; visibility: 
       .from(bookings)
       .innerJoin(classes, eq(classes.id, bookings.classId))
       .innerJoin(tutors, eq(tutors.id, classes.tutorId))
-      .where(and(eq(bookings.classId, m.classId), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`))
+      .where(and(eq(bookings.classId, m.classId), raw`coalesce(${bookings.status}, 'reserved') <> 'cancelled'`, m.visibility === "paying" ? PAYING_SEAT : undefined))
       .limit(500);
     for (const r of rows) {
       await notify(db, r.studentId, {

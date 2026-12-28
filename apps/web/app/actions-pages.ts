@@ -9,7 +9,7 @@
 import { call } from "@/lib/api";
 import { demoFallback } from "@/lib/backend";
 import type { ActionResult } from "@tnajem/shared/contracts";
-import type { MyFiches } from "@tnajem/shared";
+import type { FicheVisibility, MyFiches } from "@tnajem/shared";
 
 /** The signed-in tutor's fiches (a pack and its file as one row), and their classes. */
 export async function getMyFiches(): Promise<MyFiches | null> {
@@ -36,7 +36,7 @@ export async function deletePack(input: { id: string }): Promise<ActionResult> {
 /** A library item (a file or a video with no price): title, description, who may open it, class. */
 export async function updateMaterial(input: {
   id: string; title: string; description?: string | null;
-  visibility: "public" | "students" | "private"; classId?: string | null;
+  visibility: FicheVisibility; classId?: string | null;
 }): Promise<ActionResult> {
   if (demoFallback) return { ok: true, demo: true };
   const { id, ...body } = input;

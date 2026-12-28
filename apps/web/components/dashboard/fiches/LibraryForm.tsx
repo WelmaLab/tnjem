@@ -6,7 +6,7 @@ import { Select } from "@/components/app/Select";
 import { FormMode } from "@/components/app/AppShell";
 import { FileDrop } from "@/components/dashboard/FileDrop";
 import { createMaterial } from "@/app/actions";
-import type { FicheClassOption, FicheVisibility } from "@tnajem/shared";
+import { FICHE_VISIBILITIES, type FicheClassOption, type FicheVisibility } from "@tnajem/shared";
 import { fichesCopy, ficheError } from "./copy";
 import { classOptionLabel } from "./FicheEditDialog";
 
@@ -22,7 +22,7 @@ import { classOptionLabel } from "./FicheEditDialog";
    "public" puts their corrected exam paper on the open internet. Attached to a class,
    "students" means the students booked in THAT class (canRead() in apps/api). */
 
-const VIS: FicheVisibility[] = ["students", "public", "private"];
+const VIS = FICHE_VISIBILITIES;
 
 export function LibraryForm({ classes, onAdded }: { classes: FicheClassOption[]; onAdded: (message: string) => void }) {
   const { locale } = useLocale();
@@ -172,11 +172,11 @@ export function LibraryForm({ classes, onAdded }: { classes: FicheClassOption[];
           {VIS.map((v) => (
             <label key={v} className="nc-chip" data-value={v}>
               <input type="radio" name={`${uid}-vis`} value={v} checked={vis === v} onChange={() => setVis(v)} className="sr-only" />
-              {v === "public" ? c.visPublic : v === "private" ? c.visPrivate : classId ? c.visThisClass : c.visStudents}
+              {v === "public" ? c.visPublic : v === "private" ? c.visPrivate : v === "paying" ? c.visPaying : classId ? c.visThisClass : c.visStudents}
             </label>
           ))}
         </div>
-        <div id={`${uid}-vis-h`} className="help">{c.visHelp}</div>
+        <div id={`${uid}-vis-h`} className="help">{vis === "paying" ? c.visPayingHelp : c.visHelp}</div>
       </fieldset>
 
       {err?.field === "form" && <p role="alert" className="help text-rose font-semibold">{err.text}</p>}

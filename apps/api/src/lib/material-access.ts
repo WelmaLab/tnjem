@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, bookings, classes, packs, payments, tutors } from "@tnajem/db";
 import { db } from "../db";
-import { SEAT_OPENS_CLASS } from "./seat-access";
+import { PAYING_SEAT, SEAT_OPENS_CLASS } from "./seat-access";
 
 /* WHO MAY OPEN A MATERIAL — THE ONE RULE (student-space-v1 · pages, contract C6).
 
@@ -24,6 +24,8 @@ import { SEAT_OPENS_CLASS } from "./seat-access";
                on one of their classes — on THAT class when the material is
                attached to one (« Élèves de cette séance »), on any of their
                classes when it is not (« Tous mes élèves »)
+     paying    the same, on seats that are NOT free: a priced seat (once card payments are
+               on, a paid one: lib/seat-access.ts) or one covered by a monthly subscription
      private   the tutor alone
      (paid)    a fiche the student bought by card: its file, whatever the visibility
 
@@ -53,6 +55,9 @@ export type MaterialAccessContext = {
   boughtTutorIds?: ReadonlySet<string>;
   /** The tutors of those classes. */
   liveTutorIds: ReadonlySet<string>;
+  /** pending-list · 7: the same two, counting only the seats that are not free. */
+  payingClassKeys?: ReadonlySet<string>;
+  payingTutorIds?: ReadonlySet<string>;
 };
 
 /** THE RULE. Pure: everything it needs is in `ctx`. */
@@ -62,6 +67,7 @@ export function canReadWith(m: MaterialAccessRow, ctx: MaterialAccessContext): b
   if (!ctx.uid) return false;
   if (ctx.ownTutorIds.has(m.tutorId)) return true; // the owner, whatever the visibility
   if (m.id && ctx.boughtMaterialIds?.has(m.id)) return true; // paid for: whatever the visibility became since
+  if (m.visibility === "paying") return Boolean(m.classId ? ctx.payingClassKeys?.has(`${m.tutorId}:${m.classId}`) : ctx.payingTutorIds?.has(m.tutorId));
   if (m.visibility !== "students") return false; // private
   return m.classId ? ctx.liveClassKeys.has(`${m.tutorId}:${m.classId}`) : ctx.liveTutorIds.has(m.tutorId);
 }
@@ -80,7 +86,7 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
       .from(tutors)
       .where(and(eq(tutors.profileId, uid), scope ? inArray(tutors.id, scope) : undefined)),
     db
-      .select({ classId: bookings.classId, tutorId: classes.tutorId })
+      .select({ classId: bookings.classId, tutorId: classes.tutorId, paying: PAYING_SEAT })
       .from(bookings)
       .innerJoin(classes, eq(bookings.classId, classes.id))
       .where(
@@ -94,8 +100,11 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
       .limit(2000),
     boughtMaterialIds(uid, scope),
   ]);
+  const paying = live.filter((r) => r.paying);
   return {
     uid,
+    payingClassKeys: new Set(paying.map((r) => `${r.tutorId}:${r.classId}`)),
+    payingTutorIds: new Set(paying.map((r) => r.tutorId)),
     ownTutorIds: new Set(own.map((r) => r.id)),
     liveClassKeys: new Set(live.map((r) => `${r.tutorId}:${r.classId}`)),
     liveTutorIds: new Set(live.map((r) => r.tutorId)),

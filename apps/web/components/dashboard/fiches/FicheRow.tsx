@@ -39,6 +39,7 @@ export function FicheRow({
       ? { text: c.visPublic, cls: "chip chip-soft" }
       : f.visibility === "private"
         ? { text: c.visPrivate, cls: "chip chip-sand" }
+        : f.visibility === "paying" ? { text: c.visPaying, cls: "chip chip-sand" } // pending-list · 7
         : { text: f.classId ? c.visThisClass : c.visStudents, cls: "chip chip-sand" };
 
   return (
