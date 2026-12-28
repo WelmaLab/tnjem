@@ -220,7 +220,7 @@ export async function studentSpaceRoutes(app: FastifyInstance): Promise<void> {
     const uid = gate.session.profile.id;
     const [access, followed, lastSeen] = await Promise.all([materialAccessContext(uid), followedTutorIds(uid), lastSeenFiches(uid)]);
     const rows = await studentBookings(uid, Date.now(), access);
-    const profIds = await studentTutorIds(uid, rows, followed);
+    const profIds = [...(await studentTutorIds(uid, rows, followed)), ...(access.boughtTutorIds ?? [])]; // pending-list · 1: + fiches bought
     const body: StudentFiches = {
       fiches: await studentFiches(uid, profIds, { lastSeen, access }),
       lastSeenAt: lastSeen ? lastSeen.toISOString() : null,
@@ -248,7 +248,7 @@ export async function studentSpaceRoutes(app: FastifyInstance): Promise<void> {
     const uid = gate.session.profile.id;
     const [access, followed, lastSeen] = await Promise.all([materialAccessContext(uid), followedTutorIds(uid), lastSeenFiches(uid)]);
     const rows = await studentBookings(uid, Date.now(), access);
-    const fiches = await studentFiches(uid, await studentTutorIds(uid, rows, followed), { lastSeen, access });
+    const fiches = await studentFiches(uid, [...(await studentTutorIds(uid, rows, followed)), ...(access.boughtTutorIds ?? [])], { lastSeen, access });
     return { ok: true, count: fiches.filter((f) => f.isNew).length };
   });
 

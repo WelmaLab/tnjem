@@ -24,10 +24,43 @@ export const MAX_ORDER_NUMBER_LENGTH = 32;
 export const CARD_PAYMENT_PATHS = {
   start: "/payments/clictopay/start",
   check: "/payments/clictopay/check",
+  // pending-list · 1: a fiche, a monthly offer or a tutor's plan (GET = the price, POST = pay).
+  product: "/payments/clictopay/product",
+  // pending-list · 1: what this student already bought from one tutor (404 while payments are off).
+  mine: "/payments/clictopay/mine",
 } as const;
 
 /** The web page the bank sends the browser back to: /<locale>/paiement/retour?ref=… */
 export const PAYMENT_RETURN_PATH = "/paiement/retour";
+
+/** pending-list · 1: the order page for anything that is not a seat. */
+export const PAYMENT_ORDER_PATH = "/paiement/commande";
+export const PRODUCT_KINDS = ["pack", "monthly", "plan"] as const;
+export type ProductKind = (typeof PRODUCT_KINDS)[number];
+export type PlanPeriod = "month" | "year";
+
+/** The order page's URL (locale-bare). `id`: the fiche, the student's subscription, or the plan code. */
+export function orderPath(kind: ProductKind, id: string, extra: { period?: PlanPeriod; promo?: string | null; student?: string | null } = {}): string {
+  const q = new URLSearchParams({ type: kind, id });
+  if (extra.period) q.set("periode", extra.period === "year" ? "an" : "mois");
+  if (extra.promo) q.set("promo", extra.promo);
+  if (extra.student) q.set("eleve", extra.student);
+  return `${PAYMENT_ORDER_PATH}?${q.toString()}`;
+}
+
+/** What the order page shows before « Payer par carte ». The API decides all of it. */
+export type ProductQuote = {
+  kind: ProductKind;
+  title: string;
+  /** Who it is from: the tutor's public name; null for a plan. */
+  tutorName: string | null;
+  tutorSlug: string | null;
+  amountTnd: number;
+  period: PlanPeriod | null;
+  /** When what is paid starts and ends (ISO), for a month or a year. */
+  startsAt: string | null;
+  endsAt: string | null;
+};
 
 const B36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 

@@ -55,6 +55,13 @@ const SAMPLE: { [K in NotificationKey]: NotificationParams[K] } = {
   paymentLateRefund: { classTitle: "Intégrales", amountTnd: "40.00" }, // ClicToPay
   seatPaymentExpired: { classTitle: "Intégrales", at: AT }, // ClicToPay
   paymentRefundNeeded: { classTitle: "Intégrales", amountTnd: "40.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // ClicToPay
+  // pending-list · 1
+  orderPaidPack: { itemTitle: "Résumé Intégrales" },
+  orderPaidMonthly: { itemTitle: "4 séances", until: "2026-10-08T17:00:00.000Z" },
+  orderPaidPlan: { itemTitle: "Essentiel", until: "2026-10-08T17:00:00.000Z" },
+  orderSold: { who: "Amine", itemTitle: "Résumé Intégrales", amountTnd: "10.00" },
+  orderRefundBuyer: { itemTitle: "Résumé Intégrales", amountTnd: "10.00" },
+  orderRefundAdmin: { itemTitle: "Résumé Intégrales", amountTnd: "10.00", orderNumber: "TNJ-MXP9CX1E-ABC123" },
   paymentRefundOwed: { classTitle: "Intégrales", amountTnd: "24.00", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // review 18 Dec · H4
   paymentMismatch: { classTitle: "Intégrales", orderNumber: "TNJ-MXP9CX1E-ABC123" }, // review 18 Dec · H3
 };

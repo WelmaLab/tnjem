@@ -42,6 +42,14 @@ const copy = bilingual({
     rebook: "Revoir la séance",
     unknownTitle: "Aucun paiement trouvé",
     unknownBody: "Ce lien ne correspond à aucun paiement de ton compte. Si tu viens de payer, connecte-toi avec le compte qui a réservé.",
+    // pending-list · 1: a fiche, a monthly offer, a plan.
+    itemPaidTitle: "Paiement reçu",
+    itemPaid: { pack: "Le fichier est ouvert dans « Mes fiches ».", monthly: "Ton abonnement est actif. Tu peux réserver ses séances.", plan: "Ton offre est enregistrée." } as Record<string, string>,
+    itemRefundTitle: "Paiement reçu, mais il ne peut pas être utilisé",
+    itemRefundBody: "Tu seras remboursé(e) en totalité ; l'équipe a été prévenue.",
+    itemFailedBody: "Aucun montant n'a été débité. Tu peux réessayer.",
+    itemExpiredBody: "La page de paiement n'est plus valable. Rien n'a été débité : tu peux recommencer.",
+    itemCta: "Continuer",
     myClasses: "Mes cours",
     explore: "Voir les séances",
     again: "Vérifier de nouveau",
@@ -68,6 +76,13 @@ const copy = bilingual({
     rebook: "شوف الحصة",
     unknownTitle: "ما لقينا حتى خلاص",
     unknownBody: "الرابط هذا ما يتّبع حتى خلاص في الحساب متاعك. كان توّا خلّصت، أدخل بالحساب اللي حجز.",
+    itemPaidTitle: "الخلاص وصل",
+    itemPaid: { pack: "الملف تحلّ في « ملفاتي ».", monthly: "الاشتراك متاعك فعّال. تنجّم تحجز حصصو.", plan: "العرض متاعك تسجّل." } as Record<string, string>,
+    itemRefundTitle: "الخلاص وصل، أما ما ينجّمش يتستعمل",
+    itemRefundBody: "المبلغ باش يترجعلك الكل ؛ الفريق في بالو.",
+    itemFailedBody: "حتى مبلغ ما تنحّى. تنجّم تعاود.",
+    itemExpiredBody: "صفحة الخلاص ما عادتش صالحة. حتى مبلغ ما تنحّى : تنجّم تعاود.",
+    itemCta: "كمّل",
     myClasses: "حصصي",
     explore: "شوف الحصص",
     again: "ثبّت من جديد",
@@ -127,19 +142,40 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
     void ask();
   };
 
+  // pending-list · 1: the order was not for a seat — its own words and its own way back.
+  const item = view.kind === "answer" && view.status !== "pending" ? view.product : undefined;
+  if (item && view.kind === "answer") {
+    const paid = view.status === "paid";
+    const refund = paid && view.refundNeeded;
+    const home = item.kind === "plan" ? "/dashboard/plan" : item.kind === "pack" ? "/student/fiches" : "/student";
+    return (
+      <div className="prt-wrap" data-e2e="payment-return">
+        <style dangerouslySetInnerHTML={{ __html: STYLES }} />
+        <div role="status" aria-live="polite">
+          <div className="prt-state" data-e2e={`payment-return-item-${refund ? "refund" : view.status}`}>
+            <h1>{refund ? c.itemRefundTitle : paid ? c.itemPaidTitle : view.status === "failed" ? c.failedTitle : c.expiredTitle}</h1>
+            <p><b><UserText>{item.title}</UserText></b></p>
+            <p>{refund ? c.itemRefundBody : paid ? c.itemPaid[item.kind] : view.status === "failed" ? c.itemFailedBody : c.itemExpiredBody}</p>
+            <Link href={paid ? home : item.retry} className="btn btn-primary">{paid ? c.itemCta : c.retry}</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="pr-wrap" data-e2e="payment-return">
+    <div className="prt-wrap" data-e2e="payment-return">
       <style dangerouslySetInnerHTML={{ __html: STYLES }} />
       <div role="status" aria-live="polite">
         {view.kind === "checking" && (
-          <div className="pr-state">
+          <div className="prt-state">
             <Spinner />
             <p>{issue ? c.checkingIssue : c.checking}</p>
           </div>
         )}
 
         {view.kind === "slow" && (
-          <div className="pr-state" data-e2e="payment-return-slow">
+          <div className="prt-state" data-e2e="payment-return-slow">
             <Spinner />
             <h1>{c.slowTitle}</h1>
             <p>{c.slowBody}</p>
@@ -148,7 +184,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "pending" && (
-          <div className="pr-state" data-e2e="payment-return-pending">
+          <div className="prt-state" data-e2e="payment-return-pending">
             <Spinner />
             <h1>{c.pendingTitle}</h1>
             <p>{issue ? c.checkingIssue : c.pendingBody}</p>
@@ -156,10 +192,10 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "paid" && !view.refundNeeded && (
-          <div className="pr-state pr-ok" data-e2e="payment-return-paid">
+          <div className="prt-state prt-ok" data-e2e="payment-return-paid">
             <h1>{c.paidTitle}</h1>
             {view.booking && (
-              <div className="pr-when">
+              <div className="prt-when">
                 <Calendar />
                 <span>
                   <b><UserText>{view.booking.title}</UserText></b>
@@ -175,7 +211,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "paid" && view.refundNeeded && (
-          <div className="pr-state" data-e2e="payment-return-refund">
+          <div className="prt-state" data-e2e="payment-return-refund">
             <h1>{c.refundTitle}</h1>
             <p>{c.refundBody}</p>
             <Link href="/student" className="btn btn-primary">{c.myClasses}</Link>
@@ -183,7 +219,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "failed" && (
-          <div className="pr-state" data-e2e="payment-return-failed">
+          <div className="prt-state" data-e2e="payment-return-failed">
             <h1>{c.failedTitle}</h1>
             <p>{c.failedBody}</p>
             <Link href={view.classId ? `/checkout?class=${encodeURIComponent(view.classId)}` : "/student"} className="btn btn-primary">
@@ -193,7 +229,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "expired" && (
-          <div className="pr-state" data-e2e="payment-return-expired">
+          <div className="prt-state" data-e2e="payment-return-expired">
             <h1>{c.expiredTitle}</h1>
             <p>{c.expiredBody}</p>
             <Link href={view.classId ? `/class/${encodeURIComponent(view.classId)}` : "/explore"} className="btn btn-primary">
@@ -203,7 +239,7 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
         )}
 
         {view.kind === "answer" && view.status === "unknown" && (
-          <div className="pr-state" data-e2e="payment-return-unknown">
+          <div className="prt-state" data-e2e="payment-return-unknown">
             <h1>{c.unknownTitle}</h1>
             <p>{c.unknownBody}</p>
             <Link href="/student" className="btn btn-primary">{c.myClasses}</Link>
@@ -215,12 +251,12 @@ export function PaymentReturn({ reference, issue }: { reference: string; issue: 
 }
 
 const STYLES = `
-  .pr-wrap{padding:28px 0 40px}
-  .pr-state{text-align:center;max-width:480px;margin-inline:auto;display:grid;gap:12px;justify-items:center}
-  .pr-state h1{font-size:22px;line-height:1.3;font-weight:800;color:var(--ink);margin:4px 0 0}
-  .pr-state p{font-size:14px;color:var(--muted);line-height:1.6;margin:0}
-  .pr-state .btn{min-width:220px;margin-top:6px}
-  .pr-when{display:flex;gap:9px;align-items:flex-start;background:var(--blue50);border-radius:13px;
+  .prt-wrap{padding:28px 0 40px}
+  .prt-state{text-align:center;max-width:480px;margin-inline:auto;display:grid;gap:12px;justify-items:center}
+  .prt-state h1{font-size:22px;line-height:1.3;font-weight:800;color:var(--ink);margin:4px 0 0}
+  .prt-state p{font-size:14px;color:var(--muted);line-height:1.6;margin:0}
+  .prt-state .btn{min-width:220px;margin-top:6px}
+  .prt-when{display:flex;gap:9px;align-items:flex-start;background:var(--blue50);border-radius:13px;
     padding:12px 14px;font-size:13.5px;color:var(--ink2);line-height:1.5;text-align:start}
-  .pr-when .ic, .pr-when svg{width:17px;height:17px;color:var(--blue);flex:none;margin-top:2px}
+  .prt-when .ic, .prt-when svg{width:17px;height:17px;color:var(--blue);flex:none;margin-top:2px}
 `;

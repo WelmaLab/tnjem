@@ -64,7 +64,7 @@ export function FichesView() {
     setRemoving(false);
     setConfirmRemove(null);
     if (!res?.ok) {
-      showToast(c.errGeneric);
+      showToast(res?.error === "already-sold" ? c.errSold : c.errGeneric);
       return;
     }
     showToast(f.packId ? c.okPackRemoved : c.okRemoved);

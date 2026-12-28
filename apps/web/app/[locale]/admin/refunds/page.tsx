@@ -46,6 +46,7 @@ const copy = bilingual({
     reason: "Pourquoi",
     reasons: {
       cancelled: "Place payée puis annulée",
+      "paid-not-usable": "Payée deux fois, ou annulée avant la fin du paiement", // pending-list · 1
       "paid-no-seat": "Payée alors que la place n'était plus disponible",
       "amount-mismatch": "La banque l'a dite payée, mais le montant, la devise ou la référence ne correspondent pas : vérifie dans le portail ce qui a été débité",
     } as Record<string, string>,
@@ -76,6 +77,7 @@ const copy = bilingual({
     reason: "علاش",
     reasons: {
       cancelled: "بلاصة تخلّصت وبعد تبطّلت",
+      "paid-not-usable": "تخلّصت مرتين، ولا تبطّلت قبل ما يكمل الخلاص",
       "paid-no-seat": "تخلّصت والبلاصة ما عادش موجودة",
       "amount-mismatch": "البنك قال تخلّصت، أما المبلغ ولا العملة ولا المرجع موش كيف متاعنا : تثبّت في البوّابة شنوّة تنحّى",
     } as Record<string, string>,

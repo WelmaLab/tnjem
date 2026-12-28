@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, or, sql as raw, classes, subscriptions } from "@tnajem/db";
+import { and, eq, gt, isNull, or, sql as raw, classes, subscriptions, tutors } from "@tnajem/db";
 import {
   effectivePlan,
   planByCode,
@@ -45,10 +45,20 @@ export async function liveGrant(
   return known ? { code: known.code, expiresAt: row?.expiresAt ?? null } : null;
 }
 
+/** pending-list · 1: the end of this tutor's 3 free months (tutors.free_until, 0052). */
+export async function freeUntilOf(tutorId: string): Promise<Date | null> {
+  const [t] = await db.select({ freeUntil: tutors.freeUntil }).from(tutors).where(eq(tutors.id, tutorId)).limit(1);
+  return t?.freeUntil ?? null;
+}
+
+/** The free months only decide anything once payments are on; before that the default is the full offer. */
+const planNow = (code: PlanCode | null, freeUntil: Date | null) =>
+  effectivePlan(code, paymentsEnabled(), paymentsEnabled() ? freeUntil : null);
+
 /** The plan a tutor is actually on right now. */
 export async function planForTutor(tutorId: string): Promise<Plan> {
-  const grant = await liveGrant(tutorId);
-  return effectivePlan(grant?.code ?? null, paymentsEnabled());
+  const [grant, freeUntil] = await Promise.all([liveGrant(tutorId), freeUntilOf(tutorId)]);
+  return planNow(grant?.code ?? null, freeUntil);
 }
 
 /** Everything the dashboard needs to explain the tutor's plan to them. */
@@ -57,10 +67,12 @@ export async function planStateForTutor(tutorId: string): Promise<{
   granted: boolean;
   expiresAt: Date | null;
   openClasses: number;
+  freeUntil: Date | null;
 }> {
-  const [grant, openClasses] = await Promise.all([liveGrant(tutorId), openClassCount(tutorId)]);
+  const [grant, openClasses, freeUntil] = await Promise.all([liveGrant(tutorId), openClassCount(tutorId), freeUntilOf(tutorId)]);
   return {
-    plan: effectivePlan(grant?.code ?? null, paymentsEnabled()),
+    plan: planNow(grant?.code ?? null, freeUntil),
+    freeUntil,
     granted: grant !== null,
     expiresAt: grant?.expiresAt ?? null,
     openClasses,

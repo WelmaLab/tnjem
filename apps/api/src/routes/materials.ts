@@ -25,7 +25,7 @@ import { assertNoContactInfo, CONTACT_ERROR } from "../lib/contact-guard";
 import { checkRateLimit, ipBucket } from "../lib/rate-limit";
 import { requireAdmin } from "../lib/admin";
 import { auditAdmin } from "../lib/audit";
-import { canRead, canReadWith, materialAccessContext } from "../lib/material-access"; // student-space-v1 · pages (C6)
+import { canRead, canReadWith, materialAccessContext, materialIsSold } from "../lib/material-access"; // student-space-v1 · pages (C6)
 import { notifyFicheAdded } from "../lib/student-fiche-notify"; // student-space-v1 · pages (E)
 
 /* phase-a lane L4 (A11): delete the three stored sizes of ONE photo version.
@@ -400,6 +400,8 @@ export async function materialRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(tutors.profileId, session.profile.id))
       .limit(1);
     if (!mine || mine.id !== m.tutorId) return { ok: false, error: "not-found" };
+    // pending-list · 1: the file of a fiche somebody paid for stays openable.
+    if (await materialIsSold(m.id)) return { ok: false, error: "already-sold" };
 
     /* Soft, like a takedown: the row records that it existed and when it went.
        A hard DELETE would also destroy any open takedown claim against it. */

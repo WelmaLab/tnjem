@@ -1,4 +1,5 @@
 import { pgTable, pgEnum, uuid, text, integer, smallint, numeric, boolean, timestamp, unique, index, jsonb } from "drizzle-orm/pg-core";
+import { sql as sqlRaw } from "drizzle-orm"; // pending-list · 1: tutors.free_until's default
 
 /* Tnajem DB schema (local Postgres + Drizzle). Plain Postgres — no Supabase auth.users,
    no RLS. Authorization is enforced in the server data layer (lib/data.ts, app/actions.ts).
@@ -217,6 +218,9 @@ export const tutors = pgTable("tutors", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   /* The tutor record of an erased account (0022): scrubbed, suspended, slug retired. */
   erasedAt: timestamp("erased_at", { withTimezone: true }),
+  /* pending-list · 1 (0052): the end of this tutor's 3 free months. Set once (the column
+     default at sign-up; the day 0052 ran for tutors already here), read by entitlements.ts. */
+  freeUntil: timestamp("free_until", { withTimezone: true }).notNull().default(sqlRaw`now() + interval '3 months'`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   // phase-a lane L4 (A26, 0029): a VERIFIED tutor's requested new name, waiting for
   // review. fullName stays the approved, public one until an admin approves this.
@@ -832,8 +836,21 @@ export const payments = pgTable("payments", {
   refundDoneBy: uuid("refund_done_by").references(() => profiles.id, { onDelete: "set null" }),
   // Review 18 Dec · H3 (0051): cancelled | paid-no-seat | amount-mismatch.
   refundReason: text("refund_reason"),
+  /* pending-list · 1 (0052): what the order pays for — booking | pack | monthly | plan.
+     beneficiary_id: the student who gets it (a parent may be the payer). tutor_id: the
+     tutor who earns it, or who bought the plan. item_title: what was sold, kept as shown. */
+  kind: text("kind").notNull().default("booking"),
+  beneficiaryId: uuid("beneficiary_id").references(() => profiles.id, { onDelete: "set null" }),
+  tutorId: uuid("tutor_id").references(() => tutors.id, { onDelete: "set null" }),
+  studentSubscriptionId: uuid("student_subscription_id").references((): AnyPgColumn => studentSubscriptions.id, { onDelete: "set null" }),
+  planCode: text("plan_code"),
+  planPeriod: text("plan_period"),
+  promotionId: uuid("promotion_id").references((): AnyPgColumn => promotions.id, { onDelete: "set null" }),
+  itemTitle: text("item_title"),
 }, (t) => ({
   bookingIdx: index("payments_booking_id_idx").on(t.bookingId),
+  beneficiaryIdx: index("payments_beneficiary_id_idx").on(t.beneficiaryId),
+  tutorIdx: index("payments_tutor_id_idx").on(t.tutorId),
 }));
 
 export const payouts = pgTable("payouts", {

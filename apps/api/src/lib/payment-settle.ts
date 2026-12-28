@@ -6,6 +6,7 @@ import { cardProvider } from "./card-payments";
 import { confirmBookingSideEffects } from "./booking-confirm";
 import { claimPromotionUse } from "./promotions";
 import { recomputeTutorStats } from "./stats";
+import { fulfilProduct, tellProductOutcome, type ProductOutcome } from "./payment-products"; // pending-list · 1
 
 /* SETTLING ONE CARD ORDER — the one place a booking becomes PAID.
 
@@ -56,6 +57,9 @@ export function statusOfRow(status: string | null): SettleStatus {
   return "pending";
 }
 
+/** Review 18 Dec · M2: a slower check never writes over what a settled order recorded. */
+const stillOpen = (id: string) => and(eq(payments.id, id), raw`${payments.status} in ('pending', 'expired', 'failed')`);
+
 /** The P2 rule, alone (exported for its test). */
 export function paidPerP2(row: Pick<SettleRow, "amountMillimes" | "currency" | "orderNumber">, d: OrderStatus): boolean {
   return (
@@ -93,7 +97,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
         updatedAt: new Date(),
         ...(res.kind === "provider-error" ? { providerErrorCode: String(res.errorCode) } : {}),
       })
-      .where(eq(payments.id, row.id));
+      .where(stillOpen(row.id));
     return { ...none, answered };
   }
 
@@ -127,10 +131,10 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
     const [flagged] = await db
       .update(payments)
       .set({ ...seen, refundNeeded: true, refundDueTnd: taken, refundReason: "amount-mismatch" })
-      .where(and(eq(payments.id, row.id), eq(payments.refundNeeded, false)))
+      .where(and(stillOpen(row.id), eq(payments.refundNeeded, false)))
       .returning({ id: payments.id });
     if (flagged) await tellMismatch(row);
-    else await db.update(payments).set(seen).where(eq(payments.id, row.id));
+    else await db.update(payments).set(seen).where(stillOpen(row.id));
     return { ...none, answered: true };
   }
 
@@ -140,7 +144,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
       .set({ ...seen, status: "failed" })
       .where(and(eq(payments.id, row.id), eq(payments.status, "pending")))
       .returning({ id: payments.id });
-    if (!moved) await db.update(payments).set(seen).where(eq(payments.id, row.id));
+    if (!moved) await db.update(payments).set(seen).where(stillOpen(row.id));
     return { status: moved ? "failed" : statusOfRow(row.status), confirmed: false, refundNeeded: false };
   }
 
@@ -155,7 +159,7 @@ export async function checkAndSettle(row: SettleRow, opts: { ctpCase?: string } 
 
   // 0 registered · 5 3DS in progress · 1 pre-authorised (two-phase: never used) · absent.
   if (d.orderStatus === 1) logEvent("warn", "card_payment_preauthorised", { orderNumber: row.orderNumber });
-  await db.update(payments).set(seen).where(eq(payments.id, row.id));
+  await db.update(payments).set(seen).where(stillOpen(row.id));
   // No order status at all is not an answer (H1); 0, 1 and 5 are: not paid, yet.
   return { ...none, answered: d.orderStatus !== null };
 }
@@ -170,11 +174,11 @@ type Seen = {
 };
 
 async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
-  type Out = { moved: boolean; confirmed: boolean; refund: boolean; classId: string | null; studentId: string | null; tutorId: string | null };
+  type Out = { moved: boolean; confirmed: boolean; refund: boolean; classId: string | null; studentId: string | null; tutorId: string | null; product?: ProductOutcome };
   const out: Out = await db.transaction(async (tx): Promise<Out> => {
     // P3: one writer. The loser waits here, then sees « paid » and does nothing.
     const [cur] = await tx
-      .select({ status: payments.status })
+      .select()
       .from(payments)
       .where(eq(payments.id, row.id))
       .for("update");
@@ -183,10 +187,20 @@ async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
     }
     await tx.update(payments).set({ ...seen, status: "paid", paidAt: new Date() }).where(eq(payments.id, row.id));
 
+    /* pending-list · 1: a fiche, a monthly offer or a tutor's plan — no seat involved. */
+    if (cur.kind !== "booking") {
+      const product = await fulfilProduct(tx, cur);
+      if (!product.ok) {
+        await tx.update(payments).set({ refundNeeded: true, refundDueTnd: cur.amountTnd, refundReason: "paid-not-usable" }).where(eq(payments.id, row.id));
+      }
+      return { moved: true, confirmed: product.ok, refund: !product.ok, classId: null, studentId: cur.payerId, tutorId: cur.tutorId, product };
+    }
+
     const [bk] = row.bookingId
       ? await tx
           .select({
             id: bookings.id,
+            priceTnd: bookings.priceTnd,
             status: bookings.status,
             classId: bookings.classId,
             studentId: bookings.studentId,
@@ -203,6 +217,9 @@ async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
       return { moved: true, confirmed: false, refund: true, classId: bk?.classId ?? null, studentId: bk?.studentId ?? row.payerId, tutorId: null };
     };
     if (!bk) return flagRefund();
+    /* Review 18 Dec · M1: an order opened at another price (the seat was cancelled and
+       booked again since) never pays the seat at today's price: given back instead. */
+    if (bk.priceTnd !== null && Number(bk.priceTnd) !== Number(cur.amountTnd)) return flagRefund();
 
     // The seat is still held: it is paid now.
     if (bk.status === "reserved") {
@@ -248,6 +265,10 @@ async function settlePaid(row: SettleRow, seen: Seen): Promise<Settled> {
     return { status: statusOfRow(now?.status ?? null), confirmed: false, refundNeeded: Boolean(now?.refundNeeded) };
   }
 
+  if (out.product) {
+    await tellProductOutcome(row, out.product);
+    return { status: "paid", confirmed: out.confirmed, refundNeeded: out.refund };
+  }
   if (out.confirmed && out.classId && out.studentId) await sendConfirmation(out.classId, out.studentId);
   if (out.refund) await tellRefundNeeded(row, out.classId, out.studentId);
   return { status: "paid", confirmed: out.confirmed, refundNeeded: out.refund };
@@ -325,6 +346,13 @@ export async function paymentByOrderNumber(orderNumber: string) {
       currency: payments.currency,
       status: payments.status,
       refundNeeded: payments.refundNeeded,
+      kind: payments.kind, // pending-list · 1
+      itemTitle: payments.itemTitle,
+      packId: payments.packId,
+      studentSubscriptionId: payments.studentSubscriptionId,
+      planCode: payments.planCode,
+      planPeriod: payments.planPeriod,
+      beneficiaryId: payments.beneficiaryId,
     })
     .from(payments)
     .where(eq(payments.orderNumber, orderNumber))

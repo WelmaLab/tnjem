@@ -67,6 +67,13 @@ export type NotificationParams = {
   /* Review 18 Dec · H3: the bank says paid, but its amount, currency or order number
      is not ours — the seat was not confirmed; what was taken is to check and give back. */
   paymentMismatch: { classTitle: string; orderNumber: string };
+  /* pending-list · 1: a card order for a fiche, a monthly offer or a tutor's plan. */
+  orderPaidPack: { itemTitle: string };
+  orderPaidMonthly: { itemTitle: string; until: string };
+  orderPaidPlan: { itemTitle: string; until: string };
+  orderSold: Who & { itemTitle: string; amountTnd: string };
+  orderRefundBuyer: { itemTitle: string; amountTnd: string };
+  orderRefundAdmin: { itemTitle: string; amountTnd: string; orderNumber: string };
 };
 
 export type NotificationKey = keyof NotificationParams;
@@ -105,6 +112,12 @@ export const NOTIFICATION_KIND_OF: Record<NotificationKey, NotificationKind> = {
   paymentRefundNeeded: "booking_cancelled", // ClicToPay (admins)
   paymentRefundOwed: "booking_cancelled", // review 18 Dec · H4 (admins)
   paymentMismatch: "booking_cancelled", // review 18 Dec · H3 (admins)
+  orderPaidPack: "booking_confirmed", // pending-list · 1
+  orderPaidMonthly: "subscription_confirmed",
+  orderPaidPlan: "subscription_confirmed",
+  orderSold: "new_booking",
+  orderRefundBuyer: "booking_cancelled",
+  orderRefundAdmin: "booking_cancelled",
 };
 
 export type NotificationText = { title: string; body: string; sms?: string };
@@ -317,6 +330,31 @@ export const NOTIFICATION_MESSAGES = {
       body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : la banque la dit payée, mais le montant, la devise ou la référence "
         + "ne correspondent pas. La place n'a pas été confirmée. Vérifie la commande dans le portail de paiement et rembourse ce qui a été débité.",
     }),
+    // pending-list · 1
+    orderPaidPack: (p, f) => ({
+      title: "Paiement reçu",
+      body: "Ta fiche « " + f.v(p.itemTitle) + " » est payée. Tu la retrouves dans « Mes fiches ».",
+    }),
+    orderPaidMonthly: (p, f) => ({
+      title: "Paiement reçu",
+      body: "Ton abonnement « " + f.v(p.itemTitle) + " » est payé, jusqu'au " + f.date(p.until) + ".",
+    }),
+    orderPaidPlan: (p, f) => ({
+      title: "Paiement reçu",
+      body: "Ton offre « " + f.v(p.itemTitle) + " » est payée, jusqu'au " + f.date(p.until) + ".",
+    }),
+    orderSold: (p, f) => ({
+      title: "Un élève a payé",
+      body: f.who(p, "Un élève") + " a payé « " + f.v(p.itemTitle) + " » (" + f.v(p.amountTnd) + " TND) par carte.",
+    }),
+    orderRefundBuyer: (p, f) => ({
+      title: "Paiement à rembourser",
+      body: "Ton paiement pour « " + f.v(p.itemTitle) + " » est arrivé, mais il n'a pas pu être utilisé. Les " + f.v(p.amountTnd) + " TND te seront remboursés en totalité.",
+    }),
+    orderRefundAdmin: (p, f) => ({
+      title: "Remboursement à faire",
+      body: "Commande " + f.v(p.orderNumber) + " (« " + f.v(p.itemTitle) + " ») : rembourse " + f.v(p.amountTnd) + " TND depuis le portail de paiement, puis marque-le « remboursé » dans l'admin.",
+    }),
   },
   ar: {
     bookingConfirmed: (p, f) => ({
@@ -464,6 +502,31 @@ export const NOTIFICATION_MESSAGES = {
       title: "خلاص لازم يتثبّت فيه",
       body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.classTitle) + " ») : البنك يقول تخلّصت، أما المبلغ ولا العملة ولا المرجع "
         + "موش كيف متاعنا. البلاصة ما تأكّدتش. تثبّت في الطلبية من بوّابة الخلاص ورجّع اللي تنحّى.",
+    }),
+    // pending-list · 1
+    orderPaidPack: (p, f) => ({
+      title: "الخلاص وصل",
+      body: "الملف « " + f.v(p.itemTitle) + " » تخلّص. تلقاه في « ملفاتي ».",
+    }),
+    orderPaidMonthly: (p, f) => ({
+      title: "الخلاص وصل",
+      body: "الاشتراك متاعك « " + f.v(p.itemTitle) + " » تخلّص، حتى لـ " + f.date(p.until) + ".",
+    }),
+    orderPaidPlan: (p, f) => ({
+      title: "الخلاص وصل",
+      body: "العرض متاعك « " + f.v(p.itemTitle) + " » تخلّص، حتى لـ " + f.date(p.until) + ".",
+    }),
+    orderSold: (p, f) => ({
+      title: "تلميذ خلّص",
+      body: f.who(p, "تلميذ") + " خلّص « " + f.v(p.itemTitle) + " » (" + f.v(p.amountTnd) + " د.ت) بالكارطة.",
+    }),
+    orderRefundBuyer: (p, f) => ({
+      title: "فلوس باش ترجعلك",
+      body: "الخلاص متاعك على « " + f.v(p.itemTitle) + " » وصل، أما ما نجّمناش نستعملوه. المبلغ (" + f.v(p.amountTnd) + " د.ت) باش يترجعلك الكل.",
+    }),
+    orderRefundAdmin: (p, f) => ({
+      title: "ترجيع فلوس لازم يتعمل",
+      body: "الطلبية " + f.v(p.orderNumber) + " (« " + f.v(p.itemTitle) + " ») : رجّع " + f.v(p.amountTnd) + " د.ت من بوّابة الخلاص، وبعد علّمها « ترجّعت » في الأدمين.",
     }),
   },
 } satisfies Record<Locale, Catalog>;

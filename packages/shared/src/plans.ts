@@ -111,11 +111,26 @@ export function defaultPlanCode(paymentsAreEnabled: boolean): PlanCode {
 }
 
 /** The plan a tutor is actually on: their live grant, else the default. */
+/** pending-list · 1 — THE 3 FREE MONTHS. Until tutors.free_until a tutor keeps the full
+    offer (`pilot`) even with payments on, so switching them on drops nobody at once. */
+export function inFreeMonths(freeUntil: Date | string | null | undefined, now: number = Date.now()): boolean {
+  if (freeUntil === null || freeUntil === undefined) return false;
+  const at = freeUntil instanceof Date ? freeUntil.getTime() : Date.parse(String(freeUntil));
+  return Number.isFinite(at) && at > now;
+}
+
 export function effectivePlan(
   grantedCode: string | null | undefined,
   paymentsAreEnabled: boolean,
+  freeUntil?: Date | string | null,
+  now?: number,
 ): Plan {
   const granted = planByCode(grantedCode);
+  if (inFreeMonths(freeUntil, now)) {
+    const full = requirePlan("pilot");
+    // A plan bought early never LOWERS what the free months already give.
+    return granted && granted.maxClasses === null ? granted : full;
+  }
   if (granted) return granted;
   /* The default is a code in PLANS, so this cannot be null — but assert rather
      than `!`, because a future edit that removes `pilot` should fail loudly here

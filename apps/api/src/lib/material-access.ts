@@ -1,4 +1,4 @@
-import { and, eq, inArray, bookings, classes, tutors } from "@tnajem/db";
+import { and, eq, inArray, isNotNull, bookings, classes, packs, payments, tutors } from "@tnajem/db";
 import { db } from "../db";
 import { SEAT_OPENS_CLASS } from "./seat-access";
 
@@ -25,11 +25,14 @@ import { SEAT_OPENS_CLASS } from "./seat-access";
                attached to one (« Élèves de cette séance »), on any of their
                classes when it is not (« Tous mes élèves »)
      private   the tutor alone
+     (paid)    a fiche the student bought by card: its file, whatever the visibility
 
    Cancelled bookings do not count — giving up the seat gives up the materials with
    it, which is the same rule messaging follows. */
 
 export type MaterialAccessRow = {
+  /** The material's own id: a fiche bought by card opens its file (pending-list · 1). */
+  id?: string;
   tutorId: string;
   visibility: string;
   classId?: string | null;
@@ -44,6 +47,10 @@ export type MaterialAccessContext = {
   /** `<tutorId>:<classId>` of every class the viewer holds a live (not cancelled) booking on —
       keyed with the tutor too, so a material only ever counts a class of its OWN tutor. */
   liveClassKeys: ReadonlySet<string>;
+  /** pending-list · 1: files of the fiches this student paid for. */
+  boughtMaterialIds?: ReadonlySet<string>;
+  /** …and the tutors they come from. */
+  boughtTutorIds?: ReadonlySet<string>;
   /** The tutors of those classes. */
   liveTutorIds: ReadonlySet<string>;
 };
@@ -54,6 +61,7 @@ export function canReadWith(m: MaterialAccessRow, ctx: MaterialAccessContext): b
   if (m.visibility === "public") return true;
   if (!ctx.uid) return false;
   if (ctx.ownTutorIds.has(m.tutorId)) return true; // the owner, whatever the visibility
+  if (m.id && ctx.boughtMaterialIds?.has(m.id)) return true; // paid for: whatever the visibility became since
   if (m.visibility !== "students") return false; // private
   return m.classId ? ctx.liveClassKeys.has(`${m.tutorId}:${m.classId}`) : ctx.liveTutorIds.has(m.tutorId);
 }
@@ -66,7 +74,7 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
   if (tutorIds && tutorIds.length === 0) return empty;
   const scope = tutorIds ? [...new Set(tutorIds)] : null;
 
-  const [own, live] = await Promise.all([
+  const [own, live, bought] = await Promise.all([
     db
       .select({ id: tutors.id })
       .from(tutors)
@@ -84,13 +92,29 @@ export async function materialAccessContext(uid: string | null, tutorIds?: reado
         ),
       )
       .limit(2000),
+    boughtMaterialIds(uid, scope),
   ]);
   return {
     uid,
     ownTutorIds: new Set(own.map((r) => r.id)),
     liveClassKeys: new Set(live.map((r) => `${r.tutorId}:${r.classId}`)),
     liveTutorIds: new Set(live.map((r) => r.tutorId)),
+    boughtMaterialIds: new Set(bought.map((r) => r.id)),
+    boughtTutorIds: new Set(bought.map((r) => r.tutorId)),
   };
+}
+
+/** Files of the fiches paid by card and not refunded. */
+async function boughtMaterialIds(uid: string, scope: string[] | null): Promise<{ id: string; tutorId: string }[]> {
+  const rows = await db
+    .select({ id: packs.materialId, tutorId: packs.tutorId })
+    .from(payments)
+    .innerJoin(packs, eq(packs.id, payments.packId))
+    .where(and(
+      eq(payments.kind, "pack"), eq(payments.beneficiaryId, uid), eq(payments.status, "paid"), eq(payments.refundNeeded, false),
+      isNotNull(packs.materialId), scope ? inArray(packs.tutorId, scope) : undefined,
+    ));
+  return rows.map((r) => ({ id: r.id as string, tutorId: r.tutorId }));
 }
 
 /** May `uid` (null = signed out) open this material? The file endpoint's question. */
@@ -98,4 +122,15 @@ export async function canRead(m: MaterialAccessRow, uid: string | null): Promise
   // Public needs no read at all, exactly as before.
   if (!m.removedAt && m.visibility === "public") return true;
   return canReadWith(m, await materialAccessContext(uid, [m.tutorId]));
+}
+
+/** pending-list · 1: is this the file of a fiche a student paid for (and was not refunded)? */
+export async function materialIsSold(materialId: string): Promise<boolean> {
+  const [p] = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .innerJoin(packs, eq(packs.id, payments.packId))
+    .where(and(eq(packs.materialId, materialId), eq(payments.status, "paid"), eq(payments.refundNeeded, false)))
+    .limit(1);
+  return Boolean(p);
 }

@@ -12,6 +12,8 @@ import { Calendar, Check } from "@/components/icons";
 import { bilingual } from "@/lib/i18n";
 import { cancelMySubscription, getMySubscription, requestSubscription } from "@/app/actions-growth";
 import { PromoPrice } from "@/components/pricing/PromoPrice";
+import { getMyOrders } from "@/app/actions-payments"; // pending-list · 1
+import { orderPath } from "@tnajem/shared/card-payment";
 import { useAppliedPromo, useNow } from "@/components/pricing/promo-store";
 
 /* "S'ABONNER — X TND / MOIS" — Espace prof v2 · Phase 5 A.3 (student side).
@@ -59,6 +61,11 @@ const copy = bilingual({
     studentsOnly: "Seul un compte élève peut s'abonner.",
     unavailable: "Cette offre n'est plus disponible.",
     failed: "Ça n'a pas marché. Réessaie dans un instant.",
+    // pending-list · 1 — only with card payment on.
+    payRequest: "Payer par carte",
+    payNext: "Payer un mois de plus",
+    requestedPay: (d: string) => `Demande envoyée le ${d}. Paie par carte pour commencer tout de suite.`,
+    cardNote: "Paiement par carte, un mois à la fois, sans renouvellement automatique.",
   },
   ar: {
     title: "اشتراك شهري",
@@ -85,6 +92,10 @@ const copy = bilingual({
     studentsOnly: "كان حساب تلميذ ينجّم يشترك.",
     unavailable: "العرض هذا ما عادش موجود.",
     failed: "ما مشاتش. عاود حاول بعد شويّة.",
+    payRequest: "خلّص بالكارطة",
+    payNext: "خلّص شهر آخر",
+    requestedPay: (d: string) => `الطلب تبعث نهار ${d}. خلّص بالكارطة باش تبدا في الحين.`,
+    cardNote: "الخلاص بالكارطة، شهر بشهر، ما يتجدّدش وحدو.",
   },
 });
 
@@ -114,6 +125,11 @@ export function OffersSection({
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState<null | { text: string; consent?: boolean }>(null);
   const [flash, setFlash] = useState(false);
+  // pending-list · 1: is card payment on? Asked in the browser (this page is ISR HTML).
+  const [card, setCard] = useState(false);
+  useEffect(() => {
+    getMyOrders(slug).then((r) => setCard(r.ok)).catch(() => {});
+  }, [slug]);
 
   const refresh = useCallback(async () => {
     try {
@@ -229,7 +245,12 @@ export function OffersSection({
                       <p className="of-line">{c.activeHint}</p>
                     </>
                   )}
-                  {live.status === "requested" && <p className="of-line">{c.requested(formatNumericDate(live.requestedAt))}</p>}
+                  {live.status === "requested" && <p className="of-line">{(card ? c.requestedPay : c.requested)(formatNumericDate(live.requestedAt))}</p>}
+                  {card && live.status !== "paused" && (
+                    <Link href={orderPath("monthly", live.id)} className={`btn ${live.status === "requested" ? "btn-primary" : "btn-outline"} btn-sm`} data-e2e="subscription-pay">
+                      {live.status === "requested" ? c.payRequest : c.payNext}
+                    </Link>
+                  )}
                   {live.status === "paused" && <p className="of-line">{c.paused}</p>}
                   {live.status !== "paused" && (
                     confirming ? (
@@ -275,7 +296,7 @@ export function OffersSection({
 
       {/* The spec's sentence (P5.A.3), beside the "Bientôt" tag: nothing is paid on Tnajem today. */}
       <p className="of-note" data-e2e="offer-payment-note">
-        <Tag kind="soon">{PAYMENT_STORY[locale].soon}</Tag> {MONTHLY_PAYMENT_NOTE[locale]}
+        {card ? c.cardNote : <><Tag kind="soon">{PAYMENT_STORY[locale].soon}</Tag> {MONTHLY_PAYMENT_NOTE[locale]}</>}
       </p>
 
       <style dangerouslySetInnerHTML={{ __html: OF_CSS }} />

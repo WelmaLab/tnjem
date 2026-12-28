@@ -663,7 +663,8 @@ export async function classRoutes(app: FastifyInstance): Promise<void> {
         /* PILOT means "no grant, and payments are off" — i.e. the tutor has the
            full offer because billing has not started, which is a different
            sentence from "you are on the Gratuit plan". */
-        isPilot: !paymentsEnabled() && !planState.granted,
+        isPilot: planState.plan.code === "pilot", // pending-list · 1: payments off, or still in the 3 free months
+        freeUntil: planState.freeUntil ? new Date(planState.freeUntil).toISOString() : null,
         granted: planState.granted,
         expiresAt: planState.expiresAt ? new Date(planState.expiresAt).toISOString() : null,
       },

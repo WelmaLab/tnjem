@@ -139,9 +139,19 @@ export function chargeStatusForOrderStatus(orderStatus: number | null | undefine
 /* ── Normalisers ─────────────────────────────────────────────────────────────── */
 
 /** "0" | 0 | absent → 0. Anything else numeric → that number. Garbage → -1 (never 0). */
+function isBankPage(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "clictopay.com" || u.hostname.endsWith(".clictopay.com"));
+  } catch {
+    return false;
+  }
+}
 function codeOf(v: unknown): number {
   if (v === undefined || v === null || v === "") return 0;
-  const n = typeof v === "number" ? v : Number(String(v).trim());
+  // Review 18 Dec · L1: only a number or a plain numeric string is a code (« " " » and « [] » read as 0 before).
+  if (typeof v !== "number" && (typeof v !== "string" || v.trim() === "")) return -1;
+  const n = typeof v === "number" ? v : Number(v.trim());
   return Number.isInteger(n) ? n : -1;
 }
 function intOrNull(v: unknown): number | null {
@@ -308,7 +318,8 @@ export class ClicToPayProvider implements PaymentProvider {
     if (errorCode !== 0) return { kind: "provider-error", errorCode, errorMessage: strOrNull(r.errorMessage), raw: res.raw, durationMs: res.durationMs };
     const orderId = strOrNull(r.orderId);
     const formUrl = strOrNull(r.formUrl);
-    if (!orderId || !formUrl) return { kind: "invalid-response", raw: res.raw, durationMs: res.durationMs };
+    // Review 18 Dec · M4: the student's browser is only ever sent to ClicToPay, over https.
+    if (!orderId || !formUrl || !isBankPage(formUrl)) return { kind: "invalid-response", raw: res.raw, durationMs: res.durationMs };
     return { kind: "ok", data: { orderId, formUrl }, raw: res.raw, durationMs: res.durationMs };
   }
 

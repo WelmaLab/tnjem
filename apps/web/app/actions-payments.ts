@@ -12,7 +12,7 @@
 import { headers } from "next/headers";
 import { call } from "@/lib/api";
 import { demoFallback } from "@/lib/backend";
-import { CARD_PAYMENT_PATHS } from "@tnajem/shared/card-payment";
+import { CARD_PAYMENT_PATHS, type PlanPeriod, type ProductKind, type ProductQuote } from "@tnajem/shared/card-payment";
 
 export type StartCardPaymentResult =
   | { ok: true; formUrl: string }
@@ -26,6 +26,8 @@ export type CheckCardPaymentResult =
       /** The class of the caller's own order: « Réessayer » goes back to its checkout. */
       classId?: string;
       refundNeeded?: boolean;
+      /** pending-list · 1: not a seat — what it was, and where « Réessayer » goes. */
+      product?: { kind: string; title: string; retry: string };
       booking?: { classId: string; title: string; at: string; tutorName: string | null };
     }
   | { ok: false; error: string; retryAfter?: number };
@@ -58,4 +60,35 @@ export async function checkCardPayment(input: { ref: string; issue?: boolean }):
     if ((e as { status?: number }).status === 404) return { ok: true, status: "unknown" };
     throw e;
   }
+}
+
+/* ── pending-list · 1: a fiche, a monthly offer, a tutor's plan ─────────────── */
+
+export type ProductAsk = { kind: ProductKind; id: string; period?: PlanPeriod; promo?: string | null };
+export type ProductQuoteResult = { ok: true; quote: ProductQuote } | { ok: false; error: string; until?: string };
+
+const orNotAvailable = (e: unknown): { ok: false; error: string } => {
+  if ((e as { status?: number }).status === 404) return { ok: false, error: "not-available" };
+  throw e;
+};
+
+/** What the order page shows: the API's title, price and dates. */
+export async function getProductQuote(ask: ProductAsk): Promise<ProductQuoteResult> {
+  if (demoFallback) return { ok: false, error: "not-available" };
+  const q = new URLSearchParams({ kind: ask.kind, id: ask.id });
+  if (ask.period) q.set("period", ask.period);
+  if (ask.promo) q.set("promo", ask.promo);
+  return call<ProductQuoteResult>(`${CARD_PAYMENT_PATHS.product}?${q}`, undefined, "GET").catch(orNotAvailable);
+}
+
+export async function startProductPayment(ask: ProductAsk & { locale: "fr" | "ar" }): Promise<StartCardPaymentResult & { until?: string }> {
+  if (demoFallback) return { ok: false, error: "not-available" };
+  const mobile = isMobile((await headers()).get("user-agent"));
+  return call<StartCardPaymentResult>(CARD_PAYMENT_PATHS.product, { ...ask, mobile }).catch(orNotAvailable);
+}
+
+/** What this visitor already paid on one tutor's page. ok:false = no card payment (the switch is off): show no button. */
+export async function getMyOrders(slug: string): Promise<{ ok: boolean; packs?: string[]; sellable?: string[]; payableSubscriptionId?: string | null }> {
+  if (demoFallback) return { ok: false };
+  return call<{ ok: boolean; packs?: string[]; sellable?: string[]; payableSubscriptionId?: string | null }>(`${CARD_PAYMENT_PATHS.mine}?slug=${encodeURIComponent(slug)}`, undefined, "GET").catch(() => ({ ok: false }));
 }

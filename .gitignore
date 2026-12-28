@@ -127,3 +127,9 @@ clictopay-kit/
 CLICTOPAY_INTEGRATION.md
 CLICTOPAY_INTEGRATION_REPORT.md
 .clictopay-recette/
+
+# Pending-list working files (prompt, review, report, checklist). Local only, never committed.
+CLAUDE_TASKS.md
+UX_REVIEW_*.md
+PENDING_LIST_REPORT.md
+DEPLOY_TOMORROW.md

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { and, desc, eq, isNull, sql as raw, classes, materials, packs, tutors } from "@tnajem/db";
+import { and, desc, eq, isNull, sql as raw, classes, materials, packs, payments, tutors } from "@tnajem/db";
 import {
   isUuid, mergeFiches, vOptionalText, vPrice, vText, vUuid,
   type FicheClassOption, type MyFiches,
@@ -192,6 +192,10 @@ export async function ficheRoutes(app: FastifyInstance): Promise<void> {
       .where(and(eq(packs.id, req.params.id), eq(packs.tutorId, me.tutor.id)))
       .limit(1);
     if (!pack) return { ok: false, error: "not-found" };
+    // pending-list · 1: a student paid for it — its file stays theirs to open.
+    const [sold] = await db.select({ id: payments.id }).from(payments)
+      .where(and(eq(payments.packId, pack.id), eq(payments.status, "paid"), eq(payments.refundNeeded, false))).limit(1);
+    if (sold) return { ok: false, error: "already-sold" };
 
     await db.transaction(async (tx) => {
       /* Its file goes with it — soft, exactly like « Retirer » on a library item

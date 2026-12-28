@@ -38,7 +38,8 @@ export async function adminRefundRoutes(app: FastifyInstance) {
         paidAt: payments.paidAt,
         flaggedAt: payments.updatedAt,
         doneAt: payments.refundDoneAt,
-        classTitle: classes.title,
+        kind: payments.kind, // pending-list · 1
+        classTitle: raw<string | null>`coalesce(${classes.title}, ${payments.itemTitle})`,
         classAt: classes.scheduledAt,
         studentName: profiles.fullName,
       })

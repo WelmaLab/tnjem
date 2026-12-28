@@ -194,8 +194,10 @@ export type DashboardPlan = {
   maxClasses: number | null;
   /** Upcoming, non-cancelled classes — what the limit actually counts. */
   openClasses: number;
-  /** true while payments are off and the tutor has no explicit grant. */
+  /** true on the full offer: payments off and no grant, or payments on and still in the free months. */
   isPilot: boolean;
+  /** pending-list · 1: when this tutor's 3 free months end (ISO). Optional: an older API omits it. */
+  freeUntil?: string | null;
   /** true when an admin has granted this plan, rather than it being the default. */
   granted: boolean;
   /** ISO, or null for an open-ended grant / the default plan. */

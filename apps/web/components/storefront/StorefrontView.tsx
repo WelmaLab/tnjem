@@ -16,6 +16,7 @@ import { ShareButton } from "./ShareButton";
 import { MaterialsPanel } from "./MaterialsPanel";
 import { VitrineBeacon } from "@/components/share/VitrineBeacon"; // espace prof v2 · growth (P3)
 import { FollowButton } from "@/components/follow/FollowButton"; // espace prof v2 · growth (P4)
+import { PackBuy, PacksNote } from "@/components/storefront/PackBuy"; // pending-list · 1
 import { PromoPrice } from "@/components/pricing/PromoPrice"; // espace prof v2 · growth (P5)
 import { PromoCodeBanner } from "@/components/pricing/PromoCodeBanner"; // espace prof v2 · growth (P5)
 import { OffersSection } from "@/components/offers/OffersSection"; // espace prof v2 · growth (P5)
@@ -470,8 +471,8 @@ export function StorefrontView({
               <MaterialsPanel slug={data.tutor.slug} />
 
               {/* ── Packs — only when the tutor actually has packs. Demoted to a
-                   compact list: nothing here is purchasable (there is no pack
-                   checkout), so a card that looks buyable is a dead end. ── */}
+                   compact list. <PackBuy> adds « Acheter » only when card payment is
+                   on (pending-list · 1); off, nothing here looks buyable. ── */}
               {packs.length > 0 && (
                 <>
                   <div className="sf-sechead mt-[34px]">
@@ -504,10 +505,11 @@ export function StorefrontView({
                           )}
                           <span>{c.packPriceLabel}</span>
                         </div>
+                        <PackBuy slug={tutor.slug} packId={pack.id} />
                       </li>
                     ))}
                   </ul>
-                  <p className="sf-packs-note">{c.packsNote}</p>
+                  <PacksNote slug={tutor.slug} off={c.packsNote} />
                 </>
               )}
 
@@ -820,7 +822,7 @@ export function StorefrontView({
 
         /* ── packs (informational only — nothing is purchasable) ── */
         .sf-packs{list-style:none;display:grid;gap:8px;margin:0;padding:0}
-        .sf-pack{flex-direction:row;gap:12px;align-items:center;padding:12px 14px}
+        .sf-pack{flex-direction:row;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 14px}
         .sf-pack-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--blue50);
           color:var(--blue);display:grid;place-items:center} /* Phase A+ (U1): a decorative tile, not a success */
         .sf-pack-main{min-width:0;flex:1}

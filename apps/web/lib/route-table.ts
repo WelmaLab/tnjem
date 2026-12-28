@@ -49,6 +49,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "onboarding",
   "onboarding/upgrade",
   "onboarding/verify",
+  "paiement/commande", // pending-list · 1: the order page of a fiche, a monthly offer, a plan (404 while payments are off)
   "paiement/retour", // ClicToPay: the bank's return page (404 while payments are off)
   "pour-les-centres", // december-sprint · B (D12)
   "pour-les-profs",

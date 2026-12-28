@@ -82,8 +82,9 @@ export async function tutorSpaceRoutes(app: FastifyInstance): Promise<void> {
       status: (mine?.status ?? "draft") as TutorVerifStatus,
       slug: mine?.slug ?? null,
       hasStorefront: Boolean(mine),
-      /* The same sentence as GET /dashboard's plan.isPilot: no grant, payments off. */
-      plan: { code: plan.code, isPilot: !paymentsEnabled() && !state?.granted },
+      /* The same sentence as GET /dashboard's plan.isPilot: the full offer — no grant and
+         payments off, or (pending-list · 1) payments on and still in the 3 free months. */
+      plan: { code: plan.code, isPilot: plan.code === "pilot" },
     };
   });
 

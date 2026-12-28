@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { and, eq, sql as raw, bookings, classes, payments, tutors } from "@tnajem/db";
 import { vUuid, commissionOn, publicTutorName } from "@tnajem/shared";
-import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MAX_MS, PAYMENT_HOLD_MS, PAYMENT_START_CUTOFF_MS, newOrderNumber, tndToMillimes } from "@tnajem/shared/card-payment";
+import { CARD_PAYMENT_PATHS, PAYMENT_HOLD_MAX_MS, PAYMENT_HOLD_MS, PAYMENT_START_CUTOFF_MS, newOrderNumber, orderPath, tndToMillimes, type PlanPeriod, type ProductKind } from "@tnajem/shared/card-payment";
 import { db } from "../db";
 import { getSession } from "../lib/session";
 import { checkRateLimit } from "../lib/rate-limit";
@@ -47,7 +47,7 @@ const REF_RE = /^[A-Z0-9][A-Z0-9-]{0,31}$/i;
 export const CHECK_PER_USER_PER_MIN = 40;
 
 type CheckAnswer =
-  | { ok: true; status: SettleStatus | "unknown"; classId?: string; refundNeeded?: true; booking?: { classId: string; title: string; at: string; tutorName: string | null } }
+  | { ok: true; status: SettleStatus | "unknown"; product?: { kind: string; title: string; retry: string }; classId?: string; refundNeeded?: true; booking?: { classId: string; title: string; at: string; tutorName: string | null } }
   | { ok: false; error: string; retryAfter?: number };
 
 type StartAnswer =
@@ -72,8 +72,6 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
 
     const perUser = await checkRateLimit(`ctp:start:${uid}`, START_PER_USER_PER_MIN, 60_000);
     if (!perUser.ok) return { ok: false, error: "too-many-requests", retryAfter: perUser.retryAfter };
-    const perBooking = await checkRateLimit(`ctp:start:b:${bookingId}`, START_PER_BOOKING_PER_MIN, 60_000);
-    if (!perBooking.ok) return { ok: false, error: "too-many-requests", retryAfter: perBooking.retryAfter };
 
     const [bk] = await db
       .select({
@@ -96,6 +94,9 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
       .limit(1);
     // Someone else's booking is indistinguishable from none (no IDOR, no oracle).
     if (!bk || bk.studentId !== uid) return { ok: false, error: "not-found" };
+    // Counted after ownership (review 18 Dec · L2): a stranger cannot use up this booking's tries.
+    const perBooking = await checkRateLimit(`ctp:start:b:${bookingId}`, START_PER_BOOKING_PER_MIN, 60_000);
+    if (!perBooking.ok) return { ok: false, error: "too-many-requests", retryAfter: perBooking.retryAfter };
     if (bk.status === "paid" || bk.status === "attended") return { ok: false, error: "already-paid" };
 
     /* Still payable: the seat is held, the class has not started and still runs, and
@@ -131,7 +132,7 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     // 4.1.8: a pending order whose hold still runs is reused, never registered twice.
-    const reuse = await pendingOrderOf(bookingId);
+    const reuse = await pendingOrderOf(bookingId, amountMillimes);
     if (reuse) return reuse;
 
     /* 4.1.3: the row FIRST, so the unique index decides a race before anyone calls
@@ -159,7 +160,7 @@ export async function paymentRoutes(app: FastifyInstance): Promise<void> {
     } catch (e) {
       if (!isUniqueViolation(e, ONE_PENDING_KEY)) throw e;
       // The other click won: its page if it is ready, otherwise « one moment ».
-      return (await pendingOrderOf(bookingId)) ?? { ok: false, error: "busy" };
+      return (await pendingOrderOf(bookingId, amountMillimes)) ?? { ok: false, error: "busy" };
     }
 
     const { returnUrl, failUrl } = returnUrls(base, locale, orderNumber);
@@ -255,6 +256,17 @@ async function checkRoute(app: FastifyInstance): Promise<void> {
       ? { status: "paid" as const, refundNeeded: row.refundNeeded }
       : await checkAndSettle(row);
 
+    // pending-list · 1: not a seat — what it was, and the order page « Réessayer » goes back to.
+    if (row.kind !== "booking") {
+      const id = row.packId ?? row.studentSubscriptionId ?? row.planCode ?? "";
+      const retry = orderPath(row.kind as ProductKind, id, row.planPeriod ? { period: row.planPeriod as PlanPeriod } : {});
+      return {
+        ok: true, status: settled.status,
+        ...(settled.status === "paid" && settled.refundNeeded ? { refundNeeded: true as const } : {}),
+        product: { kind: row.kind, title: row.itemTitle ?? "—", retry },
+      };
+    }
+
     // The class, so « Réessayer » can go back to its checkout (the caller's own booking only).
     const [own] = row.bookingId
       ? await db.select({ classId: bookings.classId }).from(bookings).where(eq(bookings.id, row.bookingId)).limit(1)
@@ -279,13 +291,20 @@ async function checkRoute(app: FastifyInstance): Promise<void> {
 }
 
 /** The booking's pending order, as an answer: its page while the hold runs, « busy » while it is being opened. */
-async function pendingOrderOf(bookingId: string): Promise<StartAnswer | null> {
+async function pendingOrderOf(bookingId: string, amountMillimes: number): Promise<StartAnswer | null> {
   const [p] = await db
-    .select({ formUrl: payments.formUrl, holdExpiresAt: payments.holdExpiresAt })
+    .select({ id: payments.id, amountMillimes: payments.amountMillimes, formUrl: payments.formUrl, holdExpiresAt: payments.holdExpiresAt })
     .from(payments)
     .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "pending")))
     .limit(1);
   if (!p) return null;
+  /* Review 18 Dec · M1: opened when the seat had another price (cancelled, then booked
+     again). Its page is not handed out: closed, and a payment landing on it anyway is
+     given back (lib/payment-settle.ts). */
+  if (p.formUrl && p.amountMillimes !== amountMillimes) {
+    await db.update(payments).set({ status: "expired", updatedAt: raw`now()` }).where(and(eq(payments.id, p.id), eq(payments.status, "pending")));
+    return null;
+  }
   if (p.formUrl && p.holdExpiresAt && new Date(p.holdExpiresAt).getTime() > Date.now()) return { ok: true, formUrl: p.formUrl };
   /* Being registered right now, or its hold has ended and the reconciliation job
      has not closed it yet: never a second order beside it. */

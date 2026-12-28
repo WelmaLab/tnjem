@@ -88,6 +88,7 @@ export const fichesCopy = bilingual({
     errType: "Format refusé. PDF, PNG, JPEG ou WEBP.",
     errSize: "Fichier trop lourd (8 Mo max).",
     errQuota: "Ton espace de fichiers est plein. Retire un ancien fichier.",
+    errSold: "Un élève a payé cette fiche : elle ne peut plus être supprimée.", // pending-list · 1
     errNotVerified: "Ton profil doit d'abord être vérifié.",
     errContact: "Enlève le numéro, l'email ou le lien : les coordonnées ne sont pas autorisées.",
     errGeneric: "Ça n'a pas marché. Réessaie.",
@@ -171,6 +172,7 @@ export const fichesCopy = bilingual({
     errType: "الصيغة مرفوضة. PDF، PNG، JPEG ولا WEBP.",
     errSize: "الملف ثقيل برشا (8 ميڨا أقصى).",
     errQuota: "البلاصة متاع ملفاتك تعبّات. نحّي ملف قديم.",
+    errSold: "تلميذ خلّص الملف هذا : ما عادش ينجّم يتفسخ.",
     errNotVerified: "لازم بروفايلك يتثبّت الأول.",
     errContact: "نحّي النمرة، الإيميل ولا الرابط: معلومات الاتصال موش مسموحة.",
     errGeneric: "ما مشاتش. عاود حاول.",
@@ -188,6 +190,7 @@ export function ficheError(c: FichesCopy, code: string | undefined): string {
     case "bad-file-type": return c.errType;
     case "file-too-large": return c.errSize;
     case "storage-quota-reached": return c.errQuota;
+    case "already-sold": return c.errSold;
     case "not-verified": return c.errNotVerified;
     case "contact-info-not-allowed": return c.errContact;
     case "invalid-title":

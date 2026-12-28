@@ -262,7 +262,7 @@ describe("chaos · the seat changes under the order", () => {
     }
   });
 
-  test("the student cancels with an order open, the price changes, they re-book: the page they get charges the NEW price", { todo: "review 18 Dec (medium): a pending order is reused whatever the current price — after the recette" }, async () => {
+  test("the student cancels with an order open, the price changes, they re-book: the page they get charges the NEW price", async () => {
     const h = await held();
     const first = await start(h.cookie, h.bookingId);
     assert.equal(first.body.ok, true);

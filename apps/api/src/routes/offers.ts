@@ -18,6 +18,7 @@ import { isUniqueViolation } from "../lib/db-errors";
 import { minorGate } from "../lib/minor-gate";
 import { claimPromotionUse, quoteItem, releasePromotionUse } from "../lib/promotions";
 import { sessionsUsedInWindow } from "../lib/subscription-seat";
+import { flagRefundForCancelledMonthly, tellAdminsOrderRefund } from "../lib/payment-products"; // pending-list · 1
 
 /* MONTHLY OFFERS AND SUBSCRIPTIONS — Espace prof v2 · Phase 5 A.
 
@@ -329,16 +330,20 @@ export async function offerRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /** Cancel, by either side. A request never confirmed gives its promotion use back. */
+  // pending-list · 1: a month the student paid by card and the TUTOR ends is owed back.
   async function cancel(o: Extract<Awaited<ReturnType<typeof own>>, { ok: true }>, by: "tutor" | "student") {
+    let owed: Awaited<ReturnType<typeof flagRefundForCancelledMonthly>> = [];
     const row = await db.transaction(async (tx) => {
       const [r] = await tx.update(studentSubscriptions)
         .set({ status: "cancelled", cancelledAt: raw`now()`, updatedAt: raw`now()` })
         .where(and(eq(studentSubscriptions.id, o.s.id), inArray(studentSubscriptions.status, ["requested", "active", "paused"])))
         .returning();
       if (r && o.s.status === "requested" && r.promotionId) await releasePromotionUse(tx, r.promotionId);
+      if (r && by === "tutor") owed = await flagRefundForCancelledMonthly(tx, r);
       return r;
     });
     if (!row) return { ok: true, already: true }; // idempotent
+    for (const r of owed) await tellAdminsOrderRefund(r);
     if (by === "student" && o.tutor.profileId) {
       await notify(db, o.tutor.profileId, {
         key: "subscriptionCancelledByStudent",

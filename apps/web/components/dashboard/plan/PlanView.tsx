@@ -8,6 +8,7 @@ import { WrongRoleNotice } from "@/components/WrongRoleNotice";
 import { PLANS, formatLongDate, planByCode, tnd, type DashboardResult, type Plan } from "@tnajem/shared";
 import { bilingual } from "@/lib/i18n";
 import { FREE_MONTHS, PRICING } from "@/lib/pricing-copy";
+import { orderPath } from "@tnajem/shared/card-payment"; // pending-list · 1
 
 /* espace prof v2 · « Mon offre » (/dashboard/plan), image 4: the tutor's CURRENT
    offer (the pilot, today, for everyone) and a compact summary of the plans that
@@ -50,6 +51,12 @@ const copy = bilingual({
     commission: PRICING.fr.plusCommissionWhen,
     details: "Détails des offres",
     current: "Ton offre",
+    // pending-list · 1 — only once payments are on.
+    freeEnds: (d: string) => `Tes ${FREE_MONTHS} mois offerts se terminent le ${d}. Une offre payée avant commence ce jour-là.`,
+    paidLine: "Sans renouvellement automatique.",
+    gratuitLine: "Tes mois offerts sont terminés : tu es sur l'offre gratuite.",
+    payMonth: (p: number) => `Payer un mois (${p} TND)`,
+    payYear: (p: number) => `Payer un an (${p} TND)`,
   },
   ar: {
     title: "العرض متاعي",
@@ -75,6 +82,11 @@ const copy = bilingual({
     commission: PRICING.ar.plusCommissionWhen,
     details: "تفاصيل العروض",
     current: "العرض متاعك",
+    freeEnds: (d: string) => `الـ${FREE_MONTHS} شهور الفابور متاعك يوفاو نهار ${d}. عرض تخلّصو قبل يبدا النهار هذاكا.`,
+    paidLine: "ما يتجدّدش وحدو.",
+    gratuitLine: "الشهور الفابور وفاو : إنت توّا في العرض الفابور.",
+    payMonth: (p: number) => `خلّص شهر (${p} د.ت)`,
+    payYear: (p: number) => `خلّص عام (${p} د.ت)`,
   },
 });
 
@@ -109,6 +121,7 @@ export function PlanView() {
   else if (!result) body = <PageSkeleton rows={1} />;
   else {
     const p = result.plan;
+    const payOn = result.paymentsEnabled; // pending-list · 1
     const until = p.expiresAt ? formatLongDate(p.expiresAt, locale) : null;
     const listed = PLANS.filter((x) => x.listed);
     const currentCode = p.isPilot ? null : p.code;
@@ -119,8 +132,9 @@ export function PlanView() {
           <div className="min-w-0 flex-1">
             <span className="tag tag-neutral">{p.isPilot ? c.pilot : c.names[p.code] ?? p.code}</span>
             <h2 id="ofr-now-t" className="ofr-now-t">{p.isPilot ? c.pilotTitle : c.grantedTitle(c.names[p.code] ?? p.code)}</h2>
-            <p className="ofr-now-b">{p.isPilot ? c.pilotLine : c.grantedLine}</p>
-            {p.isPilot && <p className="ofr-now-b">{c.pilotNotice}</p>}
+            <p className="ofr-now-b">{p.isPilot ? c.pilotLine : !payOn ? c.grantedLine : p.granted ? c.paidLine : c.gratuitLine}</p>
+            {p.isPilot && !payOn && <p className="ofr-now-b">{c.pilotNotice}</p>}
+            {payOn && p.isPilot && p.freeUntil && <p className="ofr-now-b" data-e2e="plan-free-until">{c.freeEnds(formatLongDate(p.freeUntil, locale))}</p>}
             {until && <p className="ofr-now-b">{c.until(until)}</p>}
             {p.maxClasses !== null && <p className="ofr-now-b">{c.usage(p.openClasses, p.maxClasses)}</p>}
           </div>
@@ -133,7 +147,7 @@ export function PlanView() {
                 <span className="ofr-price">{c.pilotPrice}</span>
                 <span className="ofr-per">{c.pilotPer}</span>
               </>
-            ) : (
+            ) : payOn && p.granted ? null : (
               <>
                 <span className="ofr-price hp-num">0 TND</span>
                 <span className="ofr-per">{c.perMonth}</span>
@@ -160,6 +174,12 @@ export function PlanView() {
                 <span className="ofr-per">TND{c.perMonth}</span>
               </div>
               <div className="ofr-mini-line">{planLine(x, c)}</div>
+              {payOn && x.monthlyMillimes > 0 && (
+                <div className="ofr-pay" data-e2e={`plan-pay-${x.code}`}>
+                  <Link href={orderPath("plan", x.code, { period: "month" })} className="btn btn-outline btn-sm">{c.payMonth(tnd(x.monthlyMillimes))}</Link>
+                  <Link href={orderPath("plan", x.code, { period: "year" })} className="linklike linklike-inline">{c.payYear(tnd(x.yearlyMillimes))}</Link>
+                </div>
+              )}
             </li>
           ))}
         </ul>

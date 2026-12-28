@@ -181,7 +181,7 @@ describe("chaos · errorCode on the wire", () => {
      -1 (never 0) ». P2: errorCode 0 or ABSENT. A blank string or an empty array is
      neither: it is garbage, and must not read as success. */
   for (const errorCode of [" ", "\t", [], [[]], ["0"]]) {
-    test(`orderStatus 2 with a garbage errorCode ${JSON.stringify(errorCode)}: not a clean answer, never paid`, { todo: "review 18 Dec (low): codeOf reads a blank or array errorCode as 0 — after the recette" }, async () => {
+    test(`orderStatus 2 with a garbage errorCode ${JSON.stringify(errorCode)}: not a clean answer, never paid`, async () => {
       const r = await provider(answer(JSON.stringify(paidBody({ errorCode })))).orderStatus(ORDER_ID);
       assert.notEqual(r.kind, "ok", `errorCode ${JSON.stringify(errorCode)} was read as 0`);
       assert.equal(wouldBePaid(r), false);

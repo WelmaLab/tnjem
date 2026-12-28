@@ -78,6 +78,7 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
         status: tutors.status,
         planCode: subscriptions.planCode,
         expiresAt: subscriptions.expiresAt,
+        freeUntil: tutors.freeUntil,
         note: subscriptions.note,
         openClasses: raw<number>`(
           select count(*)::int from classes c
@@ -96,7 +97,7 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
       admin: true,
       paymentsEnabled: paymentsEnabled(),
       items: rows.map((r) => {
-        const plan = effectivePlan(r.planCode, paymentsEnabled());
+        const plan = effectivePlan(r.planCode, paymentsEnabled(), paymentsEnabled() ? r.freeUntil : null);
         return {
           tutorId: r.tutorId,
           slug: r.slug,
@@ -107,6 +108,7 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
           exploreBoost: plan.exploreBoost,
           granted: r.planCode !== null,
           expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
+          freeUntil: new Date(r.freeUntil).toISOString(), // pending-list · 1
           note: r.note,
           openClasses: r.openClasses,
         };
