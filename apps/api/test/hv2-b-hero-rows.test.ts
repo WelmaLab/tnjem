@@ -30,11 +30,11 @@ describe("home v2 · B — the hero card's rows", () => {
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map((r) => r.kind), ["subject", "subject", "subject"]);
     assert.deepEqual(rows.map((r) => r.title), ["Prof de Maths", "Prof de Physique", "Prof de Français"]);
-    assert.deepEqual(rows.map((r) => r.meta), ["Bac · en ligne", "Lycée · en ligne", "Primaire · en ligne"]);
+    assert.deepEqual(rows.map((r) => r.meta), ["Bac · en ligne", "Lycée · en ligne", "Université · en ligne"]);
     assert.deepEqual(rows.map((r) => r.href), [
       "/explore?subject=maths&level=bac",
       "/explore?subject=physique&level=secondaire",
-      "/explore?subject=francais&level=primaire",
+      "/explore?subject=francais&level=universite",
     ]);
     for (const r of rows) {
       assert.equal(r.kind === "subject" && r.cta, "Voir les profs");
@@ -123,7 +123,7 @@ describe("home v2 · B — the hero card's rows", () => {
     assert.equal(t.rating?.count, "(4 تقييم)");
     assert.deepEqual(subjectRows(rows).map((r) => [r.title, r.meta, r.kind === "subject" && r.cta]), [
       ["أستاذ فيزياء", "ثانوي · أونلاين", "شوف الأساتذة"],
-      ["أستاذ فرنسية", "ابتدائي · أونلاين", "شوف الأساتذة"],
+      ["أستاذ فرنسية", "جامعة · أونلاين", "شوف الأساتذة"],
     ]);
     assert.deepEqual(rows.map((r) => r.href), heroRows([tutor()], "fr").map((r) => r.href));
   });

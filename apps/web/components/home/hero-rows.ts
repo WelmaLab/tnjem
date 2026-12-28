@@ -56,7 +56,7 @@ const EXPLORE_SLUG: Partial<Record<SubjectCode, string>> = {
 };
 
 /* The neutral rows — today's three (Maths · Bac, Physique · Lycée, Français ·
-   Primaire). k real tutors cover at most k of them and leave 3 − k to fill, so
+   Université: pending-list · 5, no primary school at 18+ nor at 13+). k real tutors cover at most k of them and leave 3 − k to fill, so
    three is always enough. « Lycée » links to the « secondaire » level code. */
 /** SubjectIcon slugs (components/home/SubjectIcon.tsx) — a .tsx this plain module cannot import. */
 type NeutralIcon = "maths" | "physique" | "francais";
@@ -64,7 +64,7 @@ type NeutralIcon = "maths" | "physique" | "francais";
 const NEUTRAL: { code: SubjectCode; icon: NeutralIcon; level: LevelCode; lyceeLabel?: boolean }[] = [
   { code: "math", icon: "maths", level: "bac" },
   { code: "physique", icon: "physique", level: "secondaire", lyceeLabel: true },
-  { code: "francais", icon: "francais", level: "primaire" },
+  { code: "francais", icon: "francais", level: "universite" },
 ];
 
 export type HeroRow =

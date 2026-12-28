@@ -3,7 +3,7 @@ import {
   classes, consents, followDigests, packs, profiles, tutorFollows, tutors,
   notify, wantsEmail,
 } from "@tnajem/db";
-import { isAdult, minorsAllowed, publicDisplayName, publicTutorName } from "@tnajem/shared";
+import { isAdult, isOldEnough, minorsAllowed, publicDisplayName, publicTutorName } from "@tnajem/shared";
 import { digestLine, type DigestItem } from "@tnajem/shared/notification-messages";
 import { sendMail, type MailExtras } from "@tnajem/shared/mail";
 import { listUnsubscribeHeaders, siteUrl, unsubscribeUrl } from "@tnajem/shared/unsubscribe";
@@ -163,7 +163,7 @@ export async function runFollowDigest(db: Db, opts: DigestOptions = {}): Promise
       result.tooSoon++; // the cursor stays: tomorrow's digest carries these
       continue;
     }
-    const minorOk = isAdult(p.birthYear, p.birthMonth) || (minorsAllowed() && withConsent.has(p.id));
+    const minorOk = isAdult(p.birthYear, p.birthMonth) || (minorsAllowed() && isOldEnough(p.birthYear, p.birthMonth) && withConsent.has(p.id));
     if (p.blockedAt || p.purgedAt || p.deletionStatus === "requested" || !minorOk) {
       result.ineligible++;
       await advance(p.id);

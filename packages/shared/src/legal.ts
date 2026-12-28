@@ -47,6 +47,10 @@ export const KEEP_REPORTED_MESSAGES_ON_ERASURE = true;
     LEGAL-REVIEW: age threshold for parental consent under Loi organique 2004-63. */
 export const MINOR_AGE_YEARS = 18;
 
+/** LEGAL-REVIEW: the youngest student Tnajem accepts once ALLOW_MINORS is on
+    (pending-list · 5, founder's rule: 13 and over; a parent's consent from 13 to 17). */
+export const STUDENT_MIN_AGE_YEARS = 13;
+
 /** The words a consent row records, and the policy version it was given under.
     LEGAL-REVIEW: wording of the guardian consent, and whether a consent given by a
     minor on a parent's behalf (self-attested today, not verified) is sufficient. */

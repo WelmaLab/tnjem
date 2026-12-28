@@ -20,7 +20,7 @@ import { effectiveClassStatus } from "@tnajem/shared"; // student-space-v1 · fi
 import { classEndMs } from "@tnajem/shared/live"; // student-space-v1 · fixes (H2)
 import { rotateRoomToken } from "../lib/room-rotation";
 import { publicDisplayName } from "@tnajem/shared";
-import { isAdult, minorsAllowed } from "@tnajem/shared"; // phase-a lane L2 (A24)
+import { isAdult, isOldEnough, minorsAllowed } from "@tnajem/shared"; // phase-a lane L2 (A24)
 import { publicTutorName } from "@tnajem/shared"; // phase-a lane L2 (A23)
 import { paymentsEnabled } from "@tnajem/shared/payments";
 import { db } from "../db";
@@ -167,6 +167,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
        this year through as an adult. A missing month or year fails safe (minor). */
     if (!isAdult(session.profile.birthYear, session.profile.birthMonth)) {
       if (!minorsAllowed()) return { ok: false, error: "adults-only" };
+      if (!isOldEnough(session.profile.birthYear, session.profile.birthMonth)) return { ok: false, error: "too-young" }; // pending-list · 5
       const [minorConsent] = await db
         .select({ id: consents.id })
         .from(consents)

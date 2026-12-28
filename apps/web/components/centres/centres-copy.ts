@@ -24,6 +24,7 @@ export const pageCopy = bilingual({
     pointsTitle: "Comment ça marche",
     knowTitle: "À savoir",
     know: "Pendant le pilote, les élèves doivent avoir 18 ans ou plus. Cela couvre les classes de Bac et les adultes.",
+    knowMinors: "Les élèves sont acceptés dès 13 ans. Avant 18 ans, l'accord d'un parent est demandé avant la première séance.", // pending-list · 5: ALLOW_MINORS on
     packsTitle: "Les packs",
     contactTitle: "Vous préférez WhatsApp ?",
     emailLabel: "Ou par email",
@@ -41,6 +42,7 @@ export const pageCopy = bilingual({
     pointsTitle: "كيفاش يخدم",
     knowTitle: "خلّي في بالك",
     know: "في فترة التجربة، لازم التلامذة يكون عمرهم 18 سنة ولا أكثر. هذا يشمل أقسام الباك والكبار.",
+    knowMinors: "نقبلو التلامذة من 13 سنة. قبل 18 سنة، لازم موافقة الوليّ قبل الحصة الأولى.",
     packsTitle: "العروض",
     contactTitle: "تحب WhatsApp خير؟",
     emailLabel: "ولا بالإيميل",

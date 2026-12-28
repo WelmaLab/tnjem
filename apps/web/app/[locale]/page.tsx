@@ -70,7 +70,7 @@ const copy = bilingual({
     // <head>: the title and description the layout already gave the home page (unchanged).
     metaTitle: "Tnajem — apprends avec ton prof",
     metaDescription:
-      "Trouve un prof en direct, du primaire au Bac — toutes les matières, avec des profs tunisiens vérifiés un par un.",
+      "Trouve un prof en direct, pour le Bac, la fac et les adultes — toutes les matières, avec des profs tunisiens vérifiés un par un.",
 
     // home v2 · B: the hero's copy lives in components/home/HeroSection.tsx and HeroTutorsCard.tsx.
     // home v2 · C: the body sections carry their own copy (components/home/*).
@@ -79,7 +79,7 @@ const copy = bilingual({
   ar: {
     metaTitle: "Tnajem — تعلّم مع أستاذك",
     metaDescription:
-      "لقّي أستاذ دايركت، من الابتدائي للباك — كل المواد، مع أساتذة توانسة مؤكّدين واحد واحد.",
+      "لقّي أستاذ دايركت، للباك والجامعة والكبار — كل المواد، مع أساتذة توانسة مؤكّدين واحد واحد.",
   },
 });
 

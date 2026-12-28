@@ -144,7 +144,7 @@ test.describe("D17 · technical SEO", () => {
       });
       return blocks.find((b) => b["@type"] === "Organization");
     };
-    expect(org(await page200(request, "/ar")).description).toBe("لقّي أستاذ دايركت، من الابتدائي للباك — كل المواد، مع أساتذة توانسة مؤكّدين واحد واحد.");
+    expect(org(await page200(request, "/ar")).description).toBe("لقّي أستاذ دايركت، للباك والجامعة والكبار — كل المواد، مع أساتذة توانسة مؤكّدين واحد واحد.");
     expect(org(await page200(request, "/fr")).description).toContain("Trouve un prof en direct");
 
     const desc = (html: string) => html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "";

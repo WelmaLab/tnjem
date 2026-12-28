@@ -8,10 +8,10 @@ import { test, expect } from "@playwright/test";
 
    ADDED, never edited into an existing spec. */
 
-const TOPICS = ["verification", "paiement", "partage", "promotions", "abonnements"];
+const TOPICS = ["verification", "paiement", "partage", "promotions", "abonnements", "annulation"]; // annulation: pending-list · 2
 
 for (const locale of ["fr", "ar"] as const) {
-  test(`/${locale}/aide renders the five answers, with the payment story labelled « Bientôt »`, async ({ page }) => {
+  test(`/${locale}/aide renders every answer, with the payment story labelled « Bientôt »`, async ({ page }) => {
     const res = await page.goto(`/${locale}/aide`);
     expect(res?.status()).toBe(200);
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");

@@ -58,6 +58,7 @@ const copy = bilingual({
     needsConsent: "Pour t'abonner, il faut d'abord l'accord de ton parent ou tuteur.",
     consentCta: "Donner l'accord",
     adultsOnly: "Le pilote est réservé aux 18 ans et plus : ce compte ne peut pas s'abonner pour l'instant.",
+    tooYoung: "Tnajem est ouvert à partir de 13 ans : ce compte ne peut pas continuer pour l'instant.",
     studentsOnly: "Seul un compte élève peut s'abonner.",
     unavailable: "Cette offre n'est plus disponible.",
     failed: "Ça n'a pas marché. Réessaie dans un instant.",
@@ -89,6 +90,7 @@ const copy = bilingual({
     needsConsent: "باش تشترك، لازم موافقة وليّك قبل.",
     consentCta: "أعطي الموافقة",
     adultsOnly: "فترة التجربة كان للي عندهم 18 سنة ولا أكثر : الحساب هذا ما ينجّمش يشترك توّا.",
+    tooYoung: "Tnajem مفتوح من 13 سنة لفوق : الحساب هذا ما ينجّمش يكمّل توّا.",
     studentsOnly: "كان حساب تلميذ ينجّم يشترك.",
     unavailable: "العرض هذا ما عادش موجود.",
     failed: "ما مشاتش. عاود حاول بعد شويّة.",
@@ -177,6 +179,7 @@ export function OffersSection({
         await subscribe(o);
       } else if (res.error === "needs-consent") setNote({ text: c.needsConsent, consent: true });
       else if (res.error === "adults-only") setNote({ text: c.adultsOnly });
+      else if (res.error === "too-young") setNote({ text: c.tooYoung }); // pending-list · 5
       else if (res.error === "students-only" || res.error === "own-offer") setNote({ text: c.studentsOnly });
       else if (res.error === "already-subscribed") await refresh();
       else if (res.error === "unavailable") setNote({ text: c.unavailable });

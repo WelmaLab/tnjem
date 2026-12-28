@@ -7,6 +7,7 @@ import {
   // phase-a lane L2 (A24)
   vBirthMonth,
   isAdult,
+  isOldEnough,
   minorsAllowed,
 } from "@tnajem/shared";
 import { db } from "../db";
@@ -146,6 +147,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (requestedRole === "student" && !minorsAllowed() && !isAdult(birthYear, birthMonth)) {
         return { ok: false, error: "adults-only" };
       }
+      // pending-list · 5: with minors allowed, 13 is still the floor.
+      if (requestedRole === "student" && !isOldEnough(birthYear, birthMonth)) return { ok: false, error: "too-young" };
       // Only the ACTIVE channel's column is written. The other stays null until
       // the user supplies it — the phone is an optional CONTACT collected during
       // onboarding, not a login credential.

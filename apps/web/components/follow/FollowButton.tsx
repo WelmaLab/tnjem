@@ -48,6 +48,7 @@ const copy = bilingual({
     needsConsent: "Pour suivre un prof, il faut d'abord l'accord de ton parent ou tuteur.",
     consentCta: "Donner l'accord",
     adultsOnly: "Le pilote est réservé aux 18 ans et plus : ce compte ne peut pas suivre de prof pour l'instant.",
+    tooYoung: "Tnajem est ouvert à partir de 13 ans : ce compte ne peut pas continuer pour l'instant.",
     failed: "Ça n'a pas marché. Réessaie dans un instant.",
     thisTutor: "ce prof",
   },
@@ -65,6 +66,7 @@ const copy = bilingual({
     needsConsent: "باش تتابع أستاذ، لازم موافقة وليّك قبل.",
     consentCta: "أعطي الموافقة",
     adultsOnly: "فترة التجربة كان للي عندهم 18 سنة ولا أكثر : الحساب هذا ما ينجّمش يتابع أستاذ توّا.",
+    tooYoung: "Tnajem مفتوح من 13 سنة لفوق : الحساب هذا ما ينجّمش يكمّل توّا.",
     failed: "ما مشاتش. عاود حاول بعد شويّة.",
     thisTutor: "هالأستاذ",
   },
@@ -125,6 +127,7 @@ export function FollowButton({
       } else if (res.error === "not-authenticated") toLogin();
       else if (res.error === "needs-consent") setNote({ text: c.needsConsent, consent: true });
       else if (res.error === "adults-only") setNote({ text: c.adultsOnly });
+      else if (res.error === "too-young") setNote({ text: c.tooYoung }); // pending-list · 5
       else if (res.error === "own-page" || res.error === "students-only") setStatus((s) => s && { ...s, canFollow: false, reason: res.error });
       else say(c.failed);
     } catch {

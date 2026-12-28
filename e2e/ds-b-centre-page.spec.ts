@@ -57,7 +57,8 @@ for (const locale of ["fr", "ar"] as const) {
   test(`/${locale}/pour-les-centres renders the copy, with no overflow from 320 to 1440`, async ({ page }) => {
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/${locale}/pour-les-centres`);
+      // pending-list · 5: the 18+ sentence is the one served while ALLOW_MINORS is off.
+      await page.goto(`${process.env.E2E_PILOT_BASE_URL ?? "http://localhost:3212"}/${locale}/pour-les-centres`);
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       await expect(page.locator("h1")).toHaveText(c.h1);
       await expect(page.locator("main p.web-lead")).toHaveText(c.lead);

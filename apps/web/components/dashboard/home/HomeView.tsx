@@ -186,6 +186,9 @@ export function HomeView() {
         <StorefrontLinkCard slug={d.slug} status={d.status} hasStorefront={d.has_storefront} />
       </div>
       <p className="hp-help">
+        {/* pending-list · 4: not a sidebar row — the nav must still fit a 674px laptop screen. */}
+        <Link href="/dashboard/stats" className="linklike linklike-inline" data-e2e="home-stats">{locale === "ar" ? "أرقامي" : "Mes chiffres"}</Link>
+        <span aria-hidden="true"> · </span>
         {c.help}{" "}
         <Link href="/aide" prefetch={false} className="linklike linklike-inline">{c.helpCta}</Link>
       </p>

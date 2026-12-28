@@ -89,6 +89,7 @@ const copy = bilingual({
     notFoundBody: "Le lien a peut-être expiré, ou le prof a annulé cette séance.",
     // phase-a lane L2 (A24): the server refuses a minor's booking while the pilot is adults only.
     errAdultsOnly: "Le pilote est réservé aux 18 ans et plus : ce compte ne peut pas réserver pour l'instant.",
+    errTooYoung: "Tnajem est ouvert à partir de 13 ans : ce compte ne peut pas continuer pour l'instant.",
     // end phase-a lane L2
     // live-fixes-3 · A5: every refusal POST /bookings can send has its own sentence.
     errOwnClass: "C'est ta propre séance.",
@@ -164,6 +165,7 @@ const copy = bilingual({
     notFoundBody: "يمكن الرابط فات وقتو، ولا الأستاذ لغى الحصة.",
     // phase-a lane L2 (A24): the server refuses a minor's booking while the pilot is adults only.
     errAdultsOnly: "فترة التجربة كان للي عندهم 18 سنة ولا أكثر : الحساب هذا ما ينجّمش يحجز توّا.",
+    errTooYoung: "Tnajem مفتوح من 13 سنة لفوق : الحساب هذا ما ينجّمش يكمّل توّا.",
     // end phase-a lane L2
     // live-fixes-3 · A5
     errOwnClass: "هاذي حصتك إنت.",
@@ -337,7 +339,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
     }).catch(() => {});
     getMySubscription(tutorSlug).then((r) => setSub(r.ok ? (r.subscription ?? null) : null)).catch(() => {});
   }, [tutorSlug, searchParams, classId]);
-  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "own" | "toomany" | "cooldown" | "daily" | "paystart" | "payexpired" | "paytoolate" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
+  const [err, setErr] = useState<"auth" | "full" | "unavailable" | "consent" | "adults" | "young" | "own" | "toomany" | "cooldown" | "daily" | "paystart" | "payexpired" | "paytoolate" | "generic" | null>(null); // phase-a lane L2 (A24): "adults" · live-fixes-3 · A5: "own", "toomany" · VULN-002: "cooldown", "daily"
   const [errWaitMin, setErrWaitMin] = useState(1); // VULN-002: the cooldown left, in whole minutes
 
   // ClicToPay step 6: the CGV box, required before any card payment.
@@ -409,6 +411,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
     // Guardian consent (INPDP) is enforced server-side in reserveSeat. Retrying
     // can never fix it — send them to the consent form and back to this class.
     else if (res.error === "needs-consent") setErr("consent");
+    else if (res.error === "too-young") setErr("young"); // pending-list · 5
     else if (res.error === "adults-only") setErr("adults"); // phase-a lane L2 (A24): retrying never fixes it
     else setErr("generic");
   }, [classId, promoCode, c, cardPayments, goPay]);
@@ -673,6 +676,7 @@ export default function CheckoutInner({ cardPayments = false }: { cardPayments?:
                   ? c.errConsent
                   : err === "adults" // phase-a lane L2 (A24)
                     ? c.errAdultsOnly
+                    : err === "young" ? c.errTooYoung // pending-list · 5
                     : err === "own" // live-fixes-3 · A5
                       ? c.errOwnClass
                       : err === "toomany"

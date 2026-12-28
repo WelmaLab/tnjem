@@ -22,14 +22,14 @@ import "./sections.css";
 const copy = bilingual({
   fr: {
     title: "Choisis ton prof. Le tarif est affiché avant de réserver.",
-    sub: "Des profs vérifiés, du primaire au Bac. Cours en ligne, en toute simplicité.",
+    sub: "Des profs vérifiés, pour le Bac, la fac et les adultes. Cours en ligne, en toute simplicité.",
     cta: "Trouve ton prof",
     online: "Cours en ligne depuis chez toi",
     checks: ["Sans engagement", "Annulation gratuite jusqu'à 48 h avant", "Des profs vérifiés"],
   },
   ar: {
     title: "اختار أستاذك. الثمن يبان قبل ما تحجز.",
-    sub: "أساتذة متثبّت منهم، من الابتدائي للباك. دروس أونلاين، ساهلة وبسيطة.",
+    sub: "أساتذة متثبّت منهم، للباك والجامعة والكبار. دروس أونلاين، ساهلة وبسيطة.",
     cta: "لقّي أستاذك",
     online: "دروس أونلاين من دارك",
     checks: ["بلا التزام", "إلغاء مجاني حتى 48 ساعة قبل الحصة", "أساتذة متثبّت منهم"],

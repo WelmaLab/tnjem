@@ -84,7 +84,7 @@ const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
   </div>
   <div>
     <h1>Ton prof, en direct.<br><em>Réserve, apprends, réussis.</em></h1>
-    <p class="sub">Profs tunisiens vérifiés un par un · du primaire au Bac · cours en direct</p>
+    <p class="sub">Profs tunisiens vérifiés un par un · pour le Bac, la fac et les adultes · cours en direct</p>
   </div>
   <div class="chips">
     <span class="chip c-free">Profs vérifiés</span>

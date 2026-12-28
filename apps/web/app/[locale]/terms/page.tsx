@@ -27,14 +27,21 @@
    ─────────────────────────────────────────────────────────────────────────── */
 import { Link } from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
+import { useAdultsOnly } from "@/lib/use-pilot-age"; // pending-list · 5
 import { useLocale } from "@/components/LocaleProvider";
 import { PaymentStory } from "@/components/PaymentStory";
 import {
-  DELETION_GRACE_DAYS, MINOR_AGE_YEARS, NO_SHOW_REPORT_DAYS, NO_SHOW_WAIT_MINUTES, TERMS_VERSION, THREAD_CLOSE_DAYS, formatLongDate, type PaymentAudience,
+  DELETION_GRACE_DAYS, MINOR_AGE_YEARS, STUDENT_MIN_AGE_YEARS, NO_SHOW_REPORT_DAYS, NO_SHOW_WAIT_MINUTES, TERMS_VERSION, THREAD_CLOSE_DAYS, formatLongDate, type PaymentAudience,
 } from "@tnajem/shared";
 
 /* Describes what is implemented (Stage 5, rewritten 15 Sept 2026; Phase A, 24 Sept 2026).
    Numbers come from @tnajem/shared; bracketed passages are open questions for counsel. */
+/* pending-list · 5 — a sentence with an age rule in it, and what it becomes once
+   ALLOW_MINORS is on. The 18+ sentence is what is prerendered and shown until the running
+   server says otherwise (lib/use-pilot-age.ts). LEGAL-REVIEW: the 13+ sentences too. */
+const WITH_MINORS = new Map<string, string>();
+const age = (adults: string, minors: string): string => { WITH_MINORS.set(adults, minors); return adults; };
+
 const versionDate = (locale: "fr" | "ar") => formatLongDate(`${TERMS_VERSION}T12:00:00Z`, locale);
 
 /* `story`: the one payment sentence (A22), rendered by <PaymentStory> with its
@@ -99,12 +106,18 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         p: [
           "Il faut être une personne physique et donner des informations exactes. Un compte est personnel : tu ne le partages pas et tu es responsable de ce qui en est fait.",
           // A24 / A14 — packages/shared/src/age.ts isAdult(): adult once the month of the 18th birthday is over (Africa/Tunis).
-          "Pendant le pilote, Tnajem est réservé aux 18 ans et plus, élèves comme profs. À l'inscription, tu indiques ton mois et ton année de naissance : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans.",
+          age(
+            "Pendant le pilote, Tnajem est réservé aux 18 ans et plus, élèves comme profs. À l'inscription, tu indiques ton mois et ton année de naissance : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans.",
+            "Tnajem est ouvert aux élèves dès 13 ans, et aux profs dès 18 ans. À l'inscription, tu indiques ton mois et ton année de naissance : un âge compte comme atteint à partir du mois qui suit celui de l'anniversaire.",
+          ),
         ],
         list: [
           "Élève de 18 ans ou plus : tu peux créer ton compte toi-même.",
           // LEGAL-REVIEW: age threshold (MINOR_AGE_YEARS). The guardian-consent flow stays in the code behind ALLOW_MINORS.
-          `Élève de moins de ${MINOR_AGE_YEARS} ans : l'inscription est refusée pendant le pilote, et un compte d'élève de moins de ${MINOR_AGE_YEARS} ans ne peut réserver aucune séance. Si Tnajem s'ouvre un jour aux moins de ${MINOR_AGE_YEARS} ans, ces conditions seront mises à jour avant.`,
+          age(
+            `Élève de moins de ${MINOR_AGE_YEARS} ans : l'inscription est refusée pendant le pilote, et un compte d'élève de moins de ${MINOR_AGE_YEARS} ans ne peut réserver aucune séance. Si Tnajem s'ouvre un jour aux moins de ${MINOR_AGE_YEARS} ans, ces conditions seront mises à jour avant.`,
+            `Élève de ${STUDENT_MIN_AGE_YEARS} à ${MINOR_AGE_YEARS - 1} ans : tu peux créer ton compte, mais l'accord d'un parent ou tuteur est obligatoire avant toute réservation, et il peut le retirer à tout moment. Avant ${STUDENT_MIN_AGE_YEARS} ans, l'inscription est refusée.`,
+          ),
           "Prof : tu dois avoir 18 ans ou plus (cette règle vaut toujours, pas seulement pendant le pilote), pouvoir prouver ton identité (voir article 9), déclarer que tu n'enseignes pas dans un établissement d'enseignement public (décret n° 2015-1619), et être en règle avec tes propres obligations (statut, fiscalité, autorisations éventuelles). Tnajem ne s'en charge pas à ta place.",
         ],
       },
@@ -287,12 +300,18 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         p: [
           "لازم تكون شخص طبيعي وتعطي معلومات صحيحة. الحساب شخصي: ما تشاركوش مع حتى واحد وإنت مسؤول على كل شيء يتعمل بيه.",
           // A24 / A14 — age.ts isAdult().
-          "في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق، تلامذة وأساتذة. كي تعمل حسابك، تعطي شهر وعام ولادتك: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك.",
+          age(
+            "في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق، تلامذة وأساتذة. كي تعمل حسابك، تعطي شهر وعام ولادتك: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك.",
+            "تنجّم مفتوحة للتلامذة من 13 سنة، وللأساتذة من 18 سنة. كي تعمل حسابك، تعطي شهر وعام ولادتك: العمر يتحسب من الشهر اللي بعد شهر عيد ميلادك.",
+          ),
         ],
         list: [
           "تلميذ عمرو 18 سنة ولا أكثر: تنجّم تعمل حسابك وحدك.",
           // LEGAL-REVIEW: age threshold (MINOR_AGE_YEARS). The guardian-consent flow stays in the code behind ALLOW_MINORS.
-          `تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة: الحساب يترفض في فترة التجربة، وحساب تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة ما ينجّم يحجز حتى حصة. كان تنجّم تتحلّ يومًا ما للّي عمرهم أقلّ من ${MINOR_AGE_YEARS} سنة، الشروط هاذي باش تتحيّن قبل.`,
+          age(
+            `تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة: الحساب يترفض في فترة التجربة، وحساب تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة ما ينجّم يحجز حتى حصة. كان تنجّم تتحلّ يومًا ما للّي عمرهم أقلّ من ${MINOR_AGE_YEARS} سنة، الشروط هاذي باش تتحيّن قبل.`,
+            `تلميذ عمرو بين ${STUDENT_MIN_AGE_YEARS} و${MINOR_AGE_YEARS - 1} سنة: تنجّم تعمل حسابك، أما موافقة الوليّ لازمة قبل أيّ حجز، وينجّم يسحبها وقت ما يحبّ. قبل ${STUDENT_MIN_AGE_YEARS} سنة، الحساب يترفض.`,
+          ),
           "أستاذ: لازم يكون عمرك 18 سنة ولا أكثر (القاعدة هاذي ديما، موش كان في فترة التجربة)، تثبت هويتك (شوف الفصل 9)، تصرّح إنّك ما تقرّيش في مؤسسة تعليم عمومية (الأمر عدد 1619 لسنة 2015)، وتكون في القانون مع واجباتك (الوضعية، الجباية، الرخص إذا لزمو). تنجّم ما تعملهمش عوضك.",
         ],
       },
@@ -439,6 +458,8 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
 export default function TermsPage() {
   const { locale } = useLocale();
   const c = copy[locale];
+  const adultsOnly = useAdultsOnly();
+  const say = (line: string) => (adultsOnly === false ? WITH_MINORS.get(line) ?? line : line); // pending-list · 5
 
   return (
     <SiteShell>
@@ -462,17 +483,17 @@ export default function TermsPage() {
             <span className="web-eyebrow">{c.eyebrow}</span>
             <h1 className="web-h2">{c.title}</h1>
             <p className="lg-updated">{c.updated}</p>
-            <p className="web-lead">{c.lead}</p>
+            <p className="web-lead">{say(c.lead)}</p>
           </header>
 
           <article className="panel panel-pad lg-doc">
             {c.sections.map((s) => (
               <section key={s.h}>
                 <h2>{s.h}</h2>
-                {s.p?.map((line) => <p key={line}>{line}</p>)}
+                {s.p?.map((line) => <p key={line}>{say(line)}</p>)}
                 {s.list && (
                   <ul>
-                    {s.list.map((item) => <li key={item}>{item}</li>)}
+                    {s.list.map((item) => <li key={item}>{say(item)}</li>)}
                   </ul>
                 )}
                 {s.after?.map((line) => <p key={line}>{line}</p>)}

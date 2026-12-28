@@ -21,7 +21,7 @@ const copy = bilingual({
     eyebrow: "Du premier clic au cours en direct",
     title: "En 4 étapes, c'est simple.",
     steps: [
-      { t: "Cherche ton prof", p: "Par matière et par niveau, du primaire au Bac." },
+      { t: "Cherche ton prof", p: "Par matière et par niveau." },
       { t: "Réserve ta séance", p: "Tu vois le tarif, tu choisis l'horaire." },
       { t: "Suis le cours en direct", p: "En vidéo, depuis ton téléphone ou ton PC." },
       { t: "Continue si ça te plaît", p: "Réserve la suivante ou passe au mois si ton prof le propose." },
@@ -31,7 +31,7 @@ const copy = bilingual({
     eyebrow: "من أول كليك للحصة الدايركت",
     title: "في 4 مراحل، الحكاية ساهلة.",
     steps: [
-      { t: "لوّج على أستاذك", p: "حسب المادة والمستوى، من الابتدائي للباك." },
+      { t: "لوّج على أستاذك", p: "حسب المادة والمستوى." },
       { t: "احجز حصتك", p: "تشوف الثمن، وإنتي تختار الوقت." },
       { t: "احضر الحصة دايركت", p: "بالفيديو، من تليفونك ولا من الكمبيوتر." },
       { t: "كمّل كان عجبك", p: "احجز الحصة الجاية، ولا اعمل اشتراك شهري كان أستاذك يقترحو." },

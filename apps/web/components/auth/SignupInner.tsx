@@ -49,7 +49,7 @@ import { useCountdown, formatCountdown } from "@/components/useCountdown";
 // Pure module — the SAME validity check the server runs, so the form and the action
 // can never disagree about what a valid address is.
 import { isValidEmail } from "@tnajem/shared";
-import { isAdult } from "@tnajem/shared"; // phase-a lane L2 (A24): the API's own rule
+import { isAdult, isOldEnough } from "@tnajem/shared"; // phase-a lane L2 (A24): the API's own rule
 import type { OtpChannel } from "@/lib/auth";
 import { PRICING } from "@/lib/pricing-copy"; // december sprint · C (D23)
 import { PILOT_AGE } from "@/lib/pilot-age-copy"; // december-sprint · D (D16)
@@ -103,7 +103,7 @@ const COPY = {
     alreadySent: "Un code t'a déjà été envoyé et il est encore valable — saisis-le ci-dessous.",
     haveCode: "J'ai déjà un code",
 
-    byNote: "Pour un élève de moins de 18 ans, l'accord d'un parent ou tuteur est demandé avant la 1ʳᵉ séance.",
+    byNote: "Dès 13 ans. Pour un élève de moins de 18 ans, l'accord d'un parent ou tuteur est demandé avant la 1ʳᵉ séance.",
     termsBefore: "En créant ton compte, tu acceptes les ",
     termsLink: "conditions d'utilisation",
     termsAnd: " et la ",
@@ -215,7 +215,7 @@ const COPY = {
     alreadySent: "فما كود تبعثلك وما زال صالح — حطّو تحت.",
     haveCode: "عندي كود",
 
-    byNote: "للتلميذ اللي عمرو أقلّ من 18 سنة، تتطلب موافقة الولي قبل الحصة الأولى.",
+    byNote: "من 13 سنة. للتلميذ اللي عمرو أقلّ من 18 سنة، تتطلب موافقة الولي قبل الحصة الأولى.",
     termsBefore: "كي تعمل حسابك، تقبل ",
     termsLink: "شروط الاستعمال",
     termsAnd: " و",
@@ -329,7 +329,9 @@ export function SignupInner({
   const [minorRefused, setMinorRefused] = useState(false);
   const minorPicked =
     isStudent && adultsOnly && !!birthYear && !!birthMonth && !isAdult(Number(birthYear), Number(birthMonth));
-  const minorBlocked = minorPicked || minorRefused;
+  /* pending-list · 5: with minors allowed, the same stop for a student under 13. */
+  const childPicked = isStudent && !adultsOnly && !!birthYear && !!birthMonth && !isOldEnough(Number(birthYear), Number(birthMonth));
+  const minorBlocked = minorPicked || childPicked || minorRefused;
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -397,6 +399,7 @@ export function SignupInner({
       if (!isStudent) invalid("birth", c.errTutorMinor);
       return false;
     }
+    if (childPicked) return false; // pending-list · 5: under 13, the message is already on screen
     return true;
   }
 
@@ -616,7 +619,7 @@ export function SignupInner({
          own. The API checks the date AFTER proving the code, and proving it deleted
          it — so this code is spent: back to the birth field WITHOUT it, and the
          next Continuer mints a fresh one (a consumed code holds no cooldown). */
-      if (res.error === "adults-only") {
+      if (res.error === "adults-only" || res.error === "too-young") { // too-young: pending-list · 5
         forgetCode();
         // december-sprint · D (D16): a student sees the minor message; back to step 1, nothing more is sent.
         if (isStudent) { setMinorRefused(true); setError(null); setFieldError(null); setNotice(null); focusOnStep1.current = "birth"; setCodeSent(false); return; }
@@ -913,7 +916,7 @@ export function SignupInner({
             <div role="status" data-e2e="signup-minor-live">
               {minorBlocked && (
                 <div className="rounded-xl border border-line bg-paper px-4 py-3 mb-3 text-start" data-e2e="signup-minor">
-                  <p className="text-[14px] font-semibold leading-[1.5] text-ink">{PILOT_AGE[locale].minor}</p>
+                  <p className="text-[14px] font-semibold leading-[1.5] text-ink">{adultsOnly ? PILOT_AGE[locale].minor : PILOT_AGE[locale].tooYoung}</p>
                   <Link href="/" className="auth-link auth-tap text-[14px]" data-e2e="signup-minor-home">
                     {PILOT_AGE[locale].home}
                   </Link>

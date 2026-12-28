@@ -19,10 +19,10 @@ for (const locale of ["fr", "ar"] as const) {
   });
 }
 
-test("ALLOW_MINORS=1 (the suite's own server): no pilot tag on either page", async ({ page }) => {
-  await page.goto("/fr/explore");
-  await expect(page.locator("[data-e2e=pilot-tag]")).toHaveCount(0);
-  await page.goto("/fr");
-  await page.waitForLoadState("networkidle"); // the home tag asks /api/pilot after hydration
-  await expect(page.locator("[data-e2e=pilot-tag]")).toHaveCount(0);
+test("ALLOW_MINORS=1 (the suite's own server): the tag says from 13, and never 18+", async ({ page }) => {
+  // pending-list · 5: with minors allowed the tag gives the new rule instead of vanishing.
+  for (const p of ["/fr/explore", "/fr"]) {
+    await page.goto(p);
+    await expect(page.locator("[data-e2e=pilot-tag]"), p).toHaveText("Dès 13 ans · accord d'un parent avant 18 ans");
+  }
 });

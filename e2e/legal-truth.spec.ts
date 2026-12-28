@@ -17,8 +17,12 @@ import { PAYMENT_STORY, THREAD_CLOSE_DAYS } from "@tnajem/shared";
 
    ADDED, never edited into an existing spec. Written by lane L6, not run by it. */
 
+/* pending-list · 5: read where ALLOW_MINORS is off, as in production (the second web
+   process); the suite's own server allows minors and says the 13+ rule instead. */
+const PILOT = process.env.E2E_PILOT_BASE_URL ?? "http://localhost:3212";
+
 const text = async (page: Page, path: string) => {
-  await page.goto(path);
+  await page.goto(PILOT + path);
   return (await page.locator("main").innerText()).replace(/\s+/g, " ");
 };
 

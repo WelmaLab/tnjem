@@ -29,6 +29,7 @@ import { orderPath } from "@tnajem/shared/card-payment"; // pending-list · 1
 const copy = bilingual({
   fr: {
     title: "Mon offre",
+    stats: "Mes chiffres", // pending-list · 4
     pilot: "Pilote",
     pilotTitle: "Offre complète",
     pilotLine: "Séances illimitées.",
@@ -60,6 +61,7 @@ const copy = bilingual({
   },
   ar: {
     title: "العرض متاعي",
+    stats: "أرقامي",
     pilot: "تجربة",
     pilotTitle: "عرض كامل",
     pilotLine: "حصص بلا حدّ.",
@@ -193,7 +195,7 @@ export function PlanView() {
   }
 
   return (
-    <AppPage title={c.title} width="default">
+    <AppPage title={c.title} width="default" actions={<Link href="/dashboard/stats" className="btn btn-ghost btn-sm" data-e2e="plan-stats">{c.stats}</Link>}>
       {body}
     </AppPage>
   );

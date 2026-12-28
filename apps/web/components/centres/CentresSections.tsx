@@ -1,3 +1,4 @@
+import { AgeText } from "@/components/AgeText"; // pending-list · 5
 import { Tag } from "@/components/ui";
 import type { AppLocale } from "@/lib/locale";
 import {
@@ -60,7 +61,7 @@ export function CentresPoints({ locale }: { locale: AppLocale }) {
           </span>
           <div>
             <p className="ce-know-title">{c.knowTitle}</p>
-            <p>{c.know}</p>
+            <p><AgeText adults={c.know} minors={c.knowMinors} /></p>
           </div>
         </div>
       </div>

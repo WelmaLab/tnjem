@@ -58,10 +58,11 @@
    ─────────────────────────────────────────────────────────────────────────── */
 import { Link } from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
+import { useAdultsOnly } from "@/lib/use-pilot-age"; // pending-list · 5
 import { useLocale } from "@/components/LocaleProvider";
 import { PaymentStory } from "@/components/PaymentStory";
 import {
-  DELETION_GRACE_DAYS, ID_DOCUMENT_RETENTION_DAYS, INACTIVE_ACCOUNT_RETENTION_DAYS, MINOR_AGE_YEARS, PRIVACY_CONTACT_EMAIL,
+  DELETION_GRACE_DAYS, ID_DOCUMENT_RETENTION_DAYS, INACTIVE_ACCOUNT_RETENTION_DAYS, MINOR_AGE_YEARS, STUDENT_MIN_AGE_YEARS, PRIVACY_CONTACT_EMAIL,
   PRIVACY_POLICY_VERSION, SESSION_DAYS, SESSION_IDLE_DAYS, THREAD_CLOSE_DAYS, formatLongDate,
   type PaymentAudience,
 } from "@tnajem/shared";
@@ -106,6 +107,12 @@ const CSS = `
 /* The numbers in this text come from @tnajem/shared/legal, so the page cannot
    quote a period the code does not enforce. The version date is the policy version. */
 const YEARS_INACTIVE = Math.round(INACTIVE_ACCOUNT_RETENTION_DAYS / 365);
+/* pending-list · 5 — a sentence with an age rule in it, and what it becomes once
+   ALLOW_MINORS is on. The 18+ sentence is what is prerendered and shown until the running
+   server says otherwise (lib/use-pilot-age.ts). LEGAL-REVIEW: the 13+ sentences too. */
+const WITH_MINORS = new Map<string, string>();
+const age = (adults: string, minors: string): string => { WITH_MINORS.set(adults, minors); return adults; };
+
 const versionDate = (locale: "fr" | "ar") => formatLongDate(`${PRIVACY_POLICY_VERSION}T12:00:00Z`, locale);
 
 const copy: { fr: LegalCopy; ar: LegalCopy } = {
@@ -117,7 +124,10 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
     title: "Politique de confidentialité",
     updated: `Version du ${versionDate("fr")}`,
     lead:
-      "Tnajem collecte peu de données, mais certaines sont sensibles : pour être vérifiés, les profs nous envoient une pièce d'identité. Pendant le pilote, Tnajem est réservé aux 18 ans et plus : les passages qui concernent les élèves mineurs et leurs parents ne s'appliquent pas tant que cet accès est fermé (section 8). Cette page explique exactement ce que nous collectons, pourquoi, qui peut le voir, combien de temps nous le gardons, et comment tu peux faire supprimer tes données.",
+      age(
+        "Tnajem collecte peu de données, mais certaines sont sensibles : pour être vérifiés, les profs nous envoient une pièce d'identité. Pendant le pilote, Tnajem est réservé aux 18 ans et plus : les passages qui concernent les élèves mineurs et leurs parents ne s'appliquent pas tant que cet accès est fermé (section 8). Cette page explique exactement ce que nous collectons, pourquoi, qui peut le voir, combien de temps nous le gardons, et comment tu peux faire supprimer tes données.",
+        "Tnajem collecte peu de données, mais certaines sont sensibles : pour être vérifiés, les profs nous envoient une pièce d'identité. Tnajem est ouvert aux élèves dès 13 ans, avec l'accord d'un parent ou tuteur avant 18 ans (section 8). Cette page explique exactement ce que nous collectons, pourquoi, qui peut le voir, combien de temps nous le gardons, et comment tu peux faire supprimer tes données.",
+      ),
     sections: [
       {
         h: "1. Qui est responsable de tes données",
@@ -165,7 +175,10 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           /* LEGAL-REVIEW: age threshold (MINOR_AGE_YEARS) and the lawful basis proposed for the age check.
              What the code does: packages/shared/src/age.ts isAdult() — adult only once the month of the
              18th birthday is over, in Africa/Tunis; a missing month or year is a minor. */
-          `Mois et année de naissance → vérifier que tu as 18 ans ou plus : pendant le pilote, Tnajem est réservé aux adultes, et un prof doit toujours avoir 18 ans ou plus (protection des mineurs). Nous ne demandons pas le jour : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans. Un mois ou une année inconnus comptent comme « moins de ${MINOR_AGE_YEARS} ans ». Si l'accès des moins de ${MINOR_AGE_YEARS} ans est ouvert, ils servent aussi à exiger l'accord d'un parent ou tuteur avant toute réservation.`,
+          age(
+            `Mois et année de naissance → vérifier que tu as 18 ans ou plus : pendant le pilote, Tnajem est réservé aux adultes, et un prof doit toujours avoir 18 ans ou plus (protection des mineurs). Nous ne demandons pas le jour : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans. Un mois ou une année inconnus comptent comme « moins de ${MINOR_AGE_YEARS} ans ». Si l'accès des moins de ${MINOR_AGE_YEARS} ans est ouvert, ils servent aussi à exiger l'accord d'un parent ou tuteur avant toute réservation.`,
+            `Mois et année de naissance → vérifier qu'un élève a au moins ${STUDENT_MIN_AGE_YEARS} ans et un prof au moins ${MINOR_AGE_YEARS} ans, et exiger l'accord d'un parent ou tuteur avant toute réservation d'un élève de moins de ${MINOR_AGE_YEARS} ans. Nous ne demandons pas le jour : un âge compte comme atteint à partir du mois qui suit celui de l'anniversaire.`,
+          ),
           // LEGAL-REVIEW: consent (lawful basis: the guardian's consent). A18.2: no phone is asked.
           "Nom et adresse e-mail du parent → recueillir et prouver son accord (consentement). Nous ne demandons pas son téléphone.",
           /* Accuracy (CEO report finding 3, Phase D / Dm1): nothing CREATES a parent account; a consent
@@ -280,11 +293,17 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         p: [
           /* A24 (ALLOW_MINORS off by default: sign-up and booking refuse a minor on the server) and A14
              (a tutor must be 18+, whatever the switch). packages/shared/src/age.ts. */
-          "Pendant le pilote, Tnajem est réservé aux 18 ans et plus, élèves comme profs. À l'inscription, nous demandons ton mois et ton année de naissance, et le serveur refuse l'inscription si tu n'as pas encore 18 ans : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans. Un prof doit toujours avoir 18 ans ou plus. Un compte d'élève de moins de 18 ans peut se connecter, mais ne peut réserver aucune séance.",
+          age(
+            "Pendant le pilote, Tnajem est réservé aux 18 ans et plus, élèves comme profs. À l'inscription, nous demandons ton mois et ton année de naissance, et le serveur refuse l'inscription si tu n'as pas encore 18 ans : tu comptes comme majeur à partir du mois qui suit celui de tes 18 ans. Un prof doit toujours avoir 18 ans ou plus. Un compte d'élève de moins de 18 ans peut se connecter, mais ne peut réserver aucune séance.",
+            `Tnajem est ouvert aux élèves dès ${STUDENT_MIN_AGE_YEARS} ans. À l'inscription, nous demandons ton mois et ton année de naissance, et le serveur refuse l'inscription d'un élève de moins de ${STUDENT_MIN_AGE_YEARS} ans. Un prof doit toujours avoir ${MINOR_AGE_YEARS} ans ou plus. Un élève de moins de ${MINOR_AGE_YEARS} ans ne peut rien réserver sans l'accord d'un parent ou tuteur.`,
+          ),
           /* LEGAL-REVIEW: guardian consent wording, and a consent entered by the child without checking
              the parent's identity. A18.2: no guardian phone. A13: once the guardian's account is linked,
              the child cannot change the guardian's address (apps/api/src/routes/misc.ts POST /consent). */
-          `Tant que cet accès est fermé, nous ne demandons aucune donnée à un parent. S'il est ouvert, un élève de moins de ${MINOR_AGE_YEARS} ans ne peut réserver aucune séance sans l'accord d'un parent ou tuteur, dont nous conservons le nom, l'adresse e-mail, la version de cette politique et la date de l'accord. L'accord est saisi par l'élève au nom de son parent ; une fois le compte du parent relié à l'accord, l'élève ne peut plus changer l'adresse du parent. Le parent voit l'accord, et peut le retirer ou le redonner, depuis son propre compte. [À valider par l'avocat : un accord saisi par l'élève, sans vérification de l'identité du parent.]`,
+          age(
+            `Tant que cet accès est fermé, nous ne demandons aucune donnée à un parent. S'il est ouvert, un élève de moins de ${MINOR_AGE_YEARS} ans ne peut réserver aucune séance sans l'accord d'un parent ou tuteur, dont nous conservons le nom, l'adresse e-mail, la version de cette politique et la date de l'accord. L'accord est saisi par l'élève au nom de son parent ; une fois le compte du parent relié à l'accord, l'élève ne peut plus changer l'adresse du parent. Le parent voit l'accord, et peut le retirer ou le redonner, depuis son propre compte. [À valider par l'avocat : un accord saisi par l'élève, sans vérification de l'identité du parent.]`,
+            `De l'accord d'un parent ou tuteur, nous conservons son nom, son adresse e-mail, la version de cette politique et la date. L'accord est saisi par l'élève au nom de son parent ; une fois le compte du parent relié à l'accord, l'élève ne peut plus changer l'adresse du parent. Le parent voit l'accord, et peut le retirer ou le redonner, depuis son propre compte. [À valider par l'avocat : un accord saisi par l'élève, sans vérification de l'identité du parent.]`,
+          ),
           "Nous limitons volontairement ce que nous demandons à un mineur : une adresse e-mail, un nom, un mois et une année de naissance, et un téléphone facultatif. Un mineur ne nous envoie jamais de pièce d'identité — cette obligation ne concerne que les profs — et n'a jamais de photo.",
         ],
       },
@@ -328,7 +347,10 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
     title: "سياسة الخصوصية",
     updated: `نسخة ${versionDate("ar")}`,
     lead:
-      "تنجّم تجمع معطيات قليلة، أما فمّا منها حسّاسة: باش يتوثّق الأستاذ، يبعثلنا وثيقة هوية. في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق: الأجزاء اللي تحكي على التلامذة القاصرين والأولياء متاعهم ما تنطبقش ما دام الباب هذا مسكّر (الفصل 8). الصفحة هاذي تشرحلك بالضبط شنوّة نجمعو، علاش، شكون ينجّم يشوفو، قدّاش نحتافظو بيه، وكيفاش تنجّم تطلب حذفو.",
+      age(
+        "تنجّم تجمع معطيات قليلة، أما فمّا منها حسّاسة: باش يتوثّق الأستاذ، يبعثلنا وثيقة هوية. في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق: الأجزاء اللي تحكي على التلامذة القاصرين والأولياء متاعهم ما تنطبقش ما دام الباب هذا مسكّر (الفصل 8). الصفحة هاذي تشرحلك بالضبط شنوّة نجمعو، علاش، شكون ينجّم يشوفو، قدّاش نحتافظو بيه، وكيفاش تنجّم تطلب حذفو.",
+        "تنجّم تجمع معطيات قليلة، أما فمّا منها حسّاسة: باش يتوثّق الأستاذ، يبعثلنا وثيقة هوية. تنجّم مفتوحة للتلامذة من 13 سنة، بموافقة الوليّ قبل 18 سنة (الفصل 8). الصفحة هاذي تشرحلك بالضبط شنوّة نجمعو، علاش، شكون ينجّم يشوفو، قدّاش نحتافظو بيه، وكيفاش تنجّم تطلب حذفو.",
+      ),
     sections: [
       {
         h: "1. شكون مسؤول على معطياتك",
@@ -373,7 +395,10 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
           "الإيميل ← نعملو حسابك ونتثبّتو منّك بكود وحيد يوصلك للعنوان هذا، ولا بكلمة السرّ متاعك (تنفيذ الخدمة اللي طلبتها). ويستعمل زادة للإيمايلات على حصصك — الحجز، الإلغاء، التذكير 24 ساعة وساعة قبل، وطلب رأيك بعد حصة حضرتها —، للتذكير قبل نهاية اشتراك شهري، وكان تتابع أساتذة، لملخّص على حصصهم الجديدة على الأكثر مرّة في النهار. كل إيميل من هاذوما فيه رابط باش ما عادش يوصلك. كلمة السرّ ← تدخل بلا ما تستنّى كود؛ كل مرّة تتعمل، تتبدّل ولا تتعاود، نبعثولك إيميل والأجهزة الأخرى يخرجو. رقم التليفون، إذا عطيتو ← للرسائل اللي تنجّم تبعثهملك Tnajem على حسابك وحصصك (تأكيد حجز مثلاً)، وخلاص؛ وعمرو ما يتوّرى لأستاذ ولا لتلميذ.",
           "الاسم والدور ← الأستاذ يعرف شكون حجز، والتلميذ يعرف مع شكون باش يقرا.",
           // LEGAL-REVIEW: age threshold (MINOR_AGE_YEARS) and the lawful basis proposed for the age check (age.ts isAdult).
-          `شهر وعام الولادة ← نتأكّدو اللي عمرك 18 سنة ولا أكثر: في فترة التجربة تنجّم كان للكبار، والأستاذ لازم ديما يكون عمرو 18 سنة ولا أكثر (حماية القاصرين). ما نطلبوش النهار: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك. شهر ولا عام مجهول يتحسب « أقلّ من ${MINOR_AGE_YEARS} سنة ». كان الباب يتحلّ للّي عمرهم أقلّ من ${MINOR_AGE_YEARS} سنة، يخدمو زادة باش نطلبو موافقة الوليّ قبل أيّ حجز.`,
+          age(
+            `شهر وعام الولادة ← نتأكّدو اللي عمرك 18 سنة ولا أكثر: في فترة التجربة تنجّم كان للكبار، والأستاذ لازم ديما يكون عمرو 18 سنة ولا أكثر (حماية القاصرين). ما نطلبوش النهار: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك. شهر ولا عام مجهول يتحسب « أقلّ من ${MINOR_AGE_YEARS} سنة ». كان الباب يتحلّ للّي عمرهم أقلّ من ${MINOR_AGE_YEARS} سنة، يخدمو زادة باش نطلبو موافقة الوليّ قبل أيّ حجز.`,
+            `شهر وعام الولادة ← نتأكّدو اللي التلميذ عمرو على الأقلّ ${STUDENT_MIN_AGE_YEARS} سنة والأستاذ ${MINOR_AGE_YEARS} سنة، ونطلبو موافقة الوليّ قبل أيّ حجز متاع تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة. ما نطلبوش النهار: العمر يتحسب من الشهر اللي بعد شهر عيد الميلاد.`,
+          ),
           // LEGAL-REVIEW: consent (lawful basis: the guardian's consent). A18.2: no phone is asked.
           "اسم الوليّ والإيميل متاعو ← نجمعو موافقتو ونثبّتوها (الموافقة). ما نطلبوش التليفون متاعو.",
           "إيميل الولي ← باش نربطو بولدو الحساب اللي يحلّو الولي بالإيميل هذا. بالحساب هذا الولي يشوف الحصص المحجوزة ويقرا محادثات ولدو — والولد يتعلم بيها في كل محادثة. الولي ما ينجّمش يكتب ولا يحجز في بلاصتو، ومعلومات الاتصال متاع الأساتذة عمرها ما تتعطالو. أما ينجّم يسحب موافقتو من فضاء الولي: ولدو ما عادش ينجّم يحجز، والحصص الجاية متاعو تتلغى بلا مصاريف. هو برك ينجّم يرجّع الموافقة هاذي.",
@@ -469,9 +494,15 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
         h: "8. القاصرين",
         p: [
           // A24 / A14 — packages/shared/src/age.ts.
-          "في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق، تلامذة وأساتذة. كي تعمل حسابك، نطلبو منك شهر وعام ولادتك، والسيرفر يرفض الحساب كان عمرك ما وصلش 18 سنة: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك. الأستاذ لازم ديما يكون عمرو 18 سنة ولا أكثر. حساب تلميذ عمرو أقلّ من 18 سنة ينجّم يدخل، أما ما ينجّم يحجز حتى حصة.",
+          age(
+            "في فترة التجربة، تنجّم كان للّي عمرهم 18 سنة وفوق، تلامذة وأساتذة. كي تعمل حسابك، نطلبو منك شهر وعام ولادتك، والسيرفر يرفض الحساب كان عمرك ما وصلش 18 سنة: تتحسب راشد من الشهر اللي بعد شهر الـ18 سنة متاعك. الأستاذ لازم ديما يكون عمرو 18 سنة ولا أكثر. حساب تلميذ عمرو أقلّ من 18 سنة ينجّم يدخل، أما ما ينجّم يحجز حتى حصة.",
+            `تنجّم مفتوحة للتلامذة من ${STUDENT_MIN_AGE_YEARS} سنة. كي تعمل حسابك، نطلبو منك شهر وعام ولادتك، والسيرفر يرفض حساب تلميذ عمرو أقلّ من ${STUDENT_MIN_AGE_YEARS} سنة. الأستاذ لازم ديما يكون عمرو ${MINOR_AGE_YEARS} سنة ولا أكثر. تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة ما ينجّم يحجز شي من غير موافقة الوليّ.`,
+          ),
           // LEGAL-REVIEW: guardian consent wording; a consent entered by the child (A18.2 no phone, A13 guardian lock).
-          `ما دام الباب هذا مسكّر، ما نطلبو حتى معطى من وليّ. كان يتحلّ، تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة ما ينجّم يحجز حتى حصة من غير موافقة وليّ، ونحتافظو باسمو، الإيميل متاعو، نسخة السياسة هاذي وتاريخ الموافقة. الموافقة يعمّرها التلميذ باسم وليّو؛ وكي يترابط حساب الوليّ بالموافقة، التلميذ ما عادش ينجّم يبدّل الإيميل متاع وليّو. الوليّ يشوفها، وينجّم يسحبها ولا يرجّعها، من حسابو هو. [يثبّت المحامي: موافقة يعمّرها التلميذ، بلا تثبّت من هوية الوليّ.]`,
+          age(
+            `ما دام الباب هذا مسكّر، ما نطلبو حتى معطى من وليّ. كان يتحلّ، تلميذ عمرو أقلّ من ${MINOR_AGE_YEARS} سنة ما ينجّم يحجز حتى حصة من غير موافقة وليّ، ونحتافظو باسمو، الإيميل متاعو، نسخة السياسة هاذي وتاريخ الموافقة. الموافقة يعمّرها التلميذ باسم وليّو؛ وكي يترابط حساب الوليّ بالموافقة، التلميذ ما عادش ينجّم يبدّل الإيميل متاع وليّو. الوليّ يشوفها، وينجّم يسحبها ولا يرجّعها، من حسابو هو. [يثبّت المحامي: موافقة يعمّرها التلميذ، بلا تثبّت من هوية الوليّ.]`,
+            `من موافقة الوليّ، نحتافظو باسمو، الإيميل متاعو، نسخة السياسة هاذي والتاريخ. الموافقة يعمّرها التلميذ باسم وليّو؛ وكي يترابط حساب الوليّ بالموافقة، التلميذ ما عادش ينجّم يبدّل الإيميل متاع وليّو. الوليّ يشوفها، وينجّم يسحبها ولا يرجّعها، من حسابو هو. [يثبّت المحامي: موافقة يعمّرها التلميذ، بلا تثبّت من هوية الوليّ.]`,
+          ),
           "نقلّلو بإرادتنا في اللي نطلبوه من القاصر: إيميل، اسم، شهر وعام ولادة، وتليفون اختياري. القاصر عمرو ما يبعثلنا وثيقة هوية — الواجب هذا يخصّ الأساتذة برك — وعمرو ما تكون عندو تصويرة.",
         ],
       },
@@ -505,6 +536,8 @@ const copy: { fr: LegalCopy; ar: LegalCopy } = {
 export default function PrivacyPage() {
   const { locale } = useLocale();
   const c = copy[locale];
+  const adultsOnly = useAdultsOnly();
+  const say = (line: string) => (adultsOnly === false ? WITH_MINORS.get(line) ?? line : line); // pending-list · 5
 
   return (
     <SiteShell>
@@ -528,17 +561,17 @@ export default function PrivacyPage() {
             <span className="web-eyebrow">{c.eyebrow}</span>
             <h1 className="web-h2">{c.title}</h1>
             <p className="lg-updated">{c.updated}</p>
-            <p className="web-lead">{c.lead}</p>
+            <p className="web-lead">{say(c.lead)}</p>
           </header>
 
           <article className="panel panel-pad lg-doc">
             {c.sections.map((s) => (
               <section key={s.h}>
                 <h2>{s.h}</h2>
-                {s.p?.map((line) => <p key={line}>{line}</p>)}
+                {s.p?.map((line) => <p key={line}>{say(line)}</p>)}
                 {s.list && (
                   <ul>
-                    {s.list.map((item) => <li key={item}>{item}</li>)}
+                    {s.list.map((item) => <li key={item}>{say(item)}</li>)}
                   </ul>
                 )}
                 {s.after?.map((line) => <p key={line}>{line}</p>)}

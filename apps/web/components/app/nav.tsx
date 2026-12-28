@@ -23,7 +23,7 @@
 import type { ReactElement } from "react";
 import type { TutorShell } from "@tnajem/shared";
 import {
-  Home, Video, Book, Users, Repeat, Store, Percent, Shield, Star, Gear, Plus, Help, Trend,
+  Home, Video, Book, Users, Repeat, Store, Percent, Shield, Star, Gear, Plus, Help,
 } from "@/components/icons";
 
 export type Bilingual = { fr: string; ar: string };
@@ -123,8 +123,7 @@ export const APP_NAV: NavGroup[] = [
     key: "account",
     label: { fr: "Compte", ar: "الحساب" },
     items: [
-      { key: "plan", href: "/dashboard/plan", label: { fr: "Mon offre", ar: "العرض متاعي" }, icon: Star },
-      { key: "stats", href: "/dashboard/stats", label: { fr: "Mes chiffres", ar: "أرقامي" }, icon: Trend }, // pending-list · 4
+      { key: "plan", href: "/dashboard/plan", match: ["/dashboard/stats"], label: { fr: "Mon offre", ar: "العرض متاعي" }, icon: Star },
       // Réglages (4 tabs: ?tab=compte|vitrine|notifications|securite); /account redirects tutors here.
       { key: "settings", href: "/dashboard/settings", label: { fr: "Réglages", ar: "الإعدادات" }, icon: Gear },
       // espace prof v2 · pro (P7, C9): the public help page — it opens outside the shell.

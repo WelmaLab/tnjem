@@ -123,7 +123,8 @@ test("/ar/signup/eleve, ALLOW_MINORS unset: the Arabic note and minor message", 
 test("ALLOW_MINORS=1 (the suite's own server): no age line, no minor message; the block still renders", async ({ page }) => {
   await page.goto("/fr");
   await page.waitForLoadState("networkidle"); // the line asks /api/pilot after hydration
-  await expect(page.locator("[data-e2e=home-age]")).toHaveCount(0);
+  // pending-list · 5: with minors allowed the line gives the 13+ rule.
+  await expect(page.locator("[data-e2e=home-age]")).toHaveText("Tnajem est ouvert dès 13 ans. Avant 18 ans, l'accord d'un parent est demandé avant la première séance.");
   const visible = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   expect(visible).not.toContain(T.fr.open);
   await aboutBlockIsHonest(page, "fr");

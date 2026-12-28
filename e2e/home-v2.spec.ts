@@ -125,7 +125,7 @@ test("the hero card with 0, 1 and 3 real tutors — neutral rows fill the rest, 
   try {
     // 0 real tutors → three neutral subject rows, no figure, no photo.
     await bust(browser, owner.id);
-    await poll(["subject:/fr/explore?subject=maths&level=bac", "subject:/fr/explore?subject=physique&level=secondaire", "subject:/fr/explore?subject=francais&level=primaire"]);
+    await poll(["subject:/fr/explore?subject=maths&level=bac", "subject:/fr/explore?subject=physique&level=secondaire", "subject:/fr/explore?subject=francais&level=universite"]);
     const card = page.locator("[data-e2e=hero-tutors-card]");
     await expect(card).not.toContainText(/\d/);
     await expect(card.locator("img, [data-e2e=hero-price], [data-e2e=hero-rating]")).toHaveCount(0);
@@ -137,7 +137,7 @@ test("the hero card with 0, 1 and 3 real tutors — neutral rows fill the rest, 
     await seedClass({ tutorId: one.id, priceTnd: 40, hoursFromNow: 96 });
     for (const r of [5, 5]) await sql`insert into reviews (tutor_id, rating, text) values (${one.id}, ${r}, 'hv2-g e2e')`;
     await bust(browser, owner.id);
-    await poll([`tutor:/fr/${one.slug}`, "subject:/fr/explore?subject=physique&level=secondaire", "subject:/fr/explore?subject=francais&level=primaire"]);
+    await poll([`tutor:/fr/${one.slug}`, "subject:/fr/explore?subject=physique&level=secondaire", "subject:/fr/explore?subject=francais&level=universite"]);
     const first = page.locator("[data-e2e=hero-tutor-row]").first();
     await expect(first.locator("[data-e2e=hero-price]")).toHaveText(/40\s*TND\s*\/ séance/);
     await expect(first.locator("[data-e2e=hero-rating]"), "2 reviews → no rating").toHaveCount(0);

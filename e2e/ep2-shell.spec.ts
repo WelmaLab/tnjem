@@ -48,7 +48,7 @@ test.describe("the frame", () => {
     await expect(side.locator(".aps-group-t")).toHaveText(["Enseigner", "Ma page", "Compte"]);
     await expect(side.locator(".aps-link-t")).toHaveText([
       "Accueil", "Mes classes", "Mes fiches", "Mes élèves", "Abonnements",
-      "Ma vitrine", "Promotions", "Vérification", "Mon offre", "Mes chiffres", "Réglages", // pending-list · 4: + Mes chiffres
+      "Ma vitrine", "Promotions", "Vérification", "Mon offre", "Réglages",
       "Aide", // espace prof v2 · pro (P7, C9): the help page, in the nav config
     ]);
     await expect(side.locator("[data-e2e=nav-help]")).toHaveAttribute("href", "/fr/aide");
